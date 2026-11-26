@@ -2877,6 +2877,92 @@ const Layout: React.FC<LayoutProps> = ({
                     )}
 
                     {/* ===========================================
+                        GESTION DE LA BANQUE DE QUESTIONS
+                        =========================================== */}
+
+                    {!!user &&
+                      user.is_verified === true &&
+                      user.is_active === true &&
+                      user.is_blocked !== true &&
+                      canAccessTeacherQuestions && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            navigate("/admin/gestion-questions");
+                          }}
+                          className="
+                            flex
+                            w-full
+                            items-center
+                            gap-3
+                            rounded-xl
+                            border
+                            border-emerald-200
+                            bg-emerald-50
+                            px-4
+                            py-3.5
+                            text-left
+                            transition
+                            hover:border-emerald-300
+                            hover:bg-emerald-100
+                            focus:outline-none
+                            focus:ring-2
+                            focus:ring-emerald-500
+                            dark:border-emerald-900/50
+                            dark:bg-emerald-950/40
+                            dark:hover:bg-emerald-900/50
+                          "
+                        >
+                          <span
+                            className="
+                              flex
+                              h-10
+                              w-10
+                              shrink-0
+                              items-center
+                              justify-center
+                              rounded-xl
+                              bg-emerald-600
+                              text-white
+                            "
+                          >
+                            <BookOpen size={21} />
+                          </span>
+
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className="
+                                block
+                                font-semibold
+                                text-slate-900
+                                dark:text-white
+                              "
+                            >
+                              Gestion des questions
+                            </span>
+
+                            <span
+                              className="
+                                mt-0.5
+                                block
+                                text-xs
+                                text-slate-500
+                                dark:text-slate-400
+                              "
+                            >
+                              Consulter et modifier les questions par matière et par classe
+                            </span>
+                          </span>
+
+                          <ChevronRight
+                            size={19}
+                            className="shrink-0 text-slate-400"
+                          />
+                        </button>
+                      )}
+
+                    {/* ===========================================
                         FILLEULS
                         =========================================== */}
 

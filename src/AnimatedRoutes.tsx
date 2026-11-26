@@ -35,6 +35,7 @@ import ConversationEnseignant from "./pages/Enseignant/ConversationEnseignant";
 // ==================================================
 
 import QuestionsAdmin from "./pages/admin/QuestionsAdmin";
+import GestionQuestions from "./pages/admin/GestionQuestions";
 import ConversationAdmin from "./pages/admin/ConversationAdmin";
 import GestionEnseignants from "./pages/admin/GestionEnseignants";
 import EnsProfil from "./pages/Enseignant/EnsProfil";
@@ -2369,6 +2370,17 @@ const AnimatedRoutes: React.FC = () => {
         {/* ==================================================
             ADMIN — QUESTIONS
             ================================================== */}
+
+        <Route
+          path="/admin/gestion-questions"
+          element={
+            <RequireAuth>
+              <Layout>
+                <GestionQuestions />
+              </Layout>
+            </RequireAuth>
+          }
+        />
 
         <Route
           path="/admin/questions"
