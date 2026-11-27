@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import api from "../../utils/axios";
+import { CATALOGUE_MATIERES } from "../../data/catalogueMatieres";
 
 // ============================================================
 // TYPES
@@ -40,19 +41,8 @@ type Teacher = {
 // MATIÈRES DISPONIBLES
 // ============================================================
 
-const SUBJECTS = [
-  "Mathématiques",
-  "Français",
-  "Anglais",
-  "Informatique",
-  "Physique",
-  "Chimie",
-  "SVT",
-  "Histoire",
-  "Géographie",
-  "Économie",
-  "Philosophie",
-];
+// Les anciennes matières attribuées restent visibles.
+const SUBJECTS_CATALOGUE = CATALOGUE_MATIERES.map((m) => m.label);
 
 // ============================================================
 // COMPOSANT
@@ -62,6 +52,12 @@ const GestionEnseignants: React.FC = () => {
   const navigate = useNavigate();
 
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+
+  const subjectsDisponibles = Array.from(new Set([
+    ...SUBJECTS_CATALOGUE,
+    ...teachers.flatMap((teacher) => teacher.subjects || [])
+  ])).sort((a, b) => a.localeCompare(b, "fr"));
+
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -856,7 +852,7 @@ const GestionEnseignants: React.FC = () => {
 
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 
-                        {SUBJECTS.map((subject) => {
+                        {subjectsDisponibles.map((subject) => {
 
                           const selected =
                             teacher.subjects.includes(

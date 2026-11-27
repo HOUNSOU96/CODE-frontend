@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/utils/axios";
+import { CATALOGUE_MATIERES } from "@/data/catalogueMatieres";
 
 type Filtres = { matieres: string[]; niveaux: string[]; series: string[] };
 type Source = "banque" | "remediations";
@@ -33,6 +34,11 @@ const GestionQuestions: React.FC = () => {
   );
 
   const [filtres, setFiltres] = useState<Filtres>({ matieres: [], niveaux: [], series: [] });
+  const matieresDisponibles = Array.from(new Set([
+    ...CATALOGUE_MATIERES.map((m) => m.label),
+    ...(filtres.matieres || [])
+  ])).sort((a, b) => a.localeCompare(b, "fr"));
+
   const [matiere, setMatiere] = useState("");
   const [niveau, setNiveau] = useState("");
   const [serie, setSerie] = useState("");
@@ -359,9 +365,7 @@ const GestionQuestions: React.FC = () => {
               {editeur.titre.toLowerCase().includes("vidéo") ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="text-sm font-semibold">Identifiant
-                      <input value={formulaire.id || ""} onChange={e => modifierChamp("id", e.target.value)} className={champ} placeholder="Identifiant de la vidéo" />
-                    </label>
+
                     <label className="text-sm font-semibold">Titre de la vidéo *
                       <input value={formulaire.titre || ""} onChange={e => modifierChamp("titre", e.target.value)} className={champ} />
                     </label>
@@ -369,7 +373,17 @@ const GestionQuestions: React.FC = () => {
                       <input value={formulaire.niveau || ""} onChange={e => modifierChamp("niveau", e.target.value)} className={champ} />
                     </label>
                     <label className="text-sm font-semibold">Matière *
-                      <input value={formulaire.matiere || ""} onChange={e => modifierChamp("matiere", e.target.value)} className={champ} />
+                      <select
+                        value={formulaire.matiere || ""}
+                        onChange={e => modifierChamp("matiere", e.target.value)}
+                        className={champ}
+                        required
+                      >
+                        <option value="">Choisir une matière</option>
+                        {matieresDisponibles.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
                     </label>
                     <label className="text-sm font-semibold">Série
                       <input value={formulaire.serie === "none" ? "" : formulaire.serie || ""} onChange={e => modifierChamp("serie", e.target.value || "none")} className={champ} placeholder="Facultatif" />
@@ -393,17 +407,25 @@ const GestionQuestions: React.FC = () => {
               ) : (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="text-sm font-semibold">Identifiant
-                      <input value={formulaire.id || ""} onChange={e => modifierChamp("id", e.target.value)} className={champ} placeholder="Généré automatiquement si vide" />
-                    </label>
+
                     {editeur.titre === "Ajouter une question" || editeur.titre === "Modifier la question" ? (
                       <>
                         <label className="text-sm font-semibold">Classe *
                           <input value={formulaire.niveau || ""} onChange={e => modifierChamp("niveau", e.target.value)} className={champ} />
                         </label>
                         <label className="text-sm font-semibold">Matière *
-                          <input value={formulaire.matiere || ""} onChange={e => modifierChamp("matiere", e.target.value)} className={champ} />
-                        </label>
+                      <select
+                        value={formulaire.matiere || ""}
+                        onChange={e => modifierChamp("matiere", e.target.value)}
+                        className={champ}
+                        required
+                      >
+                        <option value="">Choisir une matière</option>
+                        {matieresDisponibles.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </label>
                         <label className="text-sm font-semibold">Série
                           <input value={formulaire.serie === "none" ? "" : formulaire.serie || ""} onChange={e => modifierChamp("serie", e.target.value || "none")} className={champ} placeholder="Facultatif" />
                         </label>
@@ -438,19 +460,43 @@ const GestionQuestions: React.FC = () => {
                     <textarea value={formulaire.question || ""} onChange={e => modifierChamp("question", e.target.value)} className={champ} rows={3} />
                   </label>
 
-                  <label className="block text-sm font-semibold">Choix de réponses (un par ligne) *
-                    <textarea
-                      value={(formulaire.choix || []).join("\n")}
-                      onChange={e => modifierChamp("choix", e.target.value.split("\n"))}
-                      className={champ}
-                      rows={5}
-                      placeholder={"Première réponse\nDeuxième réponse\nTroisième réponse\nQuatrième réponse"}
-                    />
-                  </label>
+                  <div className="space-y-3">
+  <p className="text-sm font-semibold">Propositions de réponses *</p>
+  {(formulaire.choix || ["", "", "", ""]).map((choix: string, index: number) => (
+    <div key={index} className="flex items-center gap-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 font-bold text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+        {String.fromCharCode(65 + index)}
+      </span>
+      <input
+        value={choix}
+        onChange={e => {
+          const nouvelles = [...(formulaire.choix || ["", "", "", ""])];
+          nouvelles[index] = e.target.value;
+          modifierChamp("choix", nouvelles);
+        }}
+        className={champ}
+        placeholder={`Proposition ${String.fromCharCode(65 + index)}`}
+        required
+      />
+    </div>
+  ))}
+  <button type="button"
+    onClick={() => modifierChamp("choix", [...(formulaire.choix || []), ""])}
+    className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+    + Ajouter une proposition
+  </button>
+</div>
 
-                  <label className="block text-sm font-semibold">Bonne réponse *
-                    <input value={formulaire.bonne_reponse || ""} onChange={e => modifierChamp("bonne_reponse", e.target.value)} className={champ} placeholder="Saisir exactement la bonne réponse" />
-                  </label>
+<label className="block text-sm font-semibold">Bonne réponse *
+  <select value={formulaire.bonne_reponse || ""}
+    onChange={e => modifierChamp("bonne_reponse", e.target.value)}
+    className={champ} required>
+    <option value="">Choisir la bonne réponse</option>
+    {(formulaire.choix || []).filter((v: string) => v.trim()).map((v: string, index: number) => (
+      <option key={index} value={v}>{String.fromCharCode(65 + index)} — {v}</option>
+    ))}
+  </select>
+</label>
                 </>
               )}
 
