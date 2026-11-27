@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/utils/axios";
 
-type Filtres = { matieres: string[]; niveaux: string[]; series: string[]; sous_series: string[] };
+type Filtres = { matieres: string[]; niveaux: string[]; series: string[] };
 type Source = "banque" | "remediations";
 type Editeur = {
   titre: string;
@@ -12,7 +12,7 @@ type Editeur = {
 };
 
 const bouton = "rounded-lg px-3 py-2 text-sm font-semibold";
-const champ = "mt-1 w-full rounded-lg border border-gray-300 p-3 text-sm";
+const champ = "mt-1 w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 p-3 text-sm";
 
 const GestionQuestions: React.FC = () => {
   const { user, token } = useAuth();
@@ -32,11 +32,10 @@ const GestionQuestions: React.FC = () => {
     )
   );
 
-  const [filtres, setFiltres] = useState<Filtres>({ matieres: [], niveaux: [], series: [], sous_series: [] });
+  const [filtres, setFiltres] = useState<Filtres>({ matieres: [], niveaux: [], series: [] });
   const [matiere, setMatiere] = useState("");
   const [niveau, setNiveau] = useState("");
   const [serie, setSerie] = useState("");
-  const [sousSerie, setSousSerie] = useState("");
   const [source, setSource] = useState<Source>("banque");
   const [recherche, setRecherche] = useState("");
   const [resultats, setResultats] = useState<any[]>([]);
@@ -45,7 +44,8 @@ const GestionQuestions: React.FC = () => {
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
   const [editeur, setEditeur] = useState<Editeur | null>(null);
-  const [jsonSaisi, setJsonSaisi] = useState("");
+  const [formulaire, setFormulaire] = useState<any>({});
+  const [fichierImage, setFichierImage] = useState<File | null>(null);
   const [enregistrement, setEnregistrement] = useState(false);
 
   const chargerFiltres = useCallback(async () => {
@@ -56,9 +56,6 @@ const GestionQuestions: React.FC = () => {
     );
     setNiveau((ancien) =>
       data.niveaux?.includes(ancien) ? ancien : (data.niveaux?.[0] || "")
-    );
-    setSousSerie((ancien) =>
-      data.sous_series?.includes(ancien) ? ancien : ""
     );
   }, []);
 
@@ -71,7 +68,7 @@ const GestionQuestions: React.FC = () => {
       setLoading(true);
       setErreur("");
       const { data } = await api.get("/api/gestion-questions/questions", {
-        params: { source, matiere, niveau, serie: serie || undefined, sous_serie: sousSerie || undefined, recherche: recherche.trim() || undefined },
+        params: { source, matiere, niveau, serie: serie || undefined, recherche: recherche.trim() || undefined },
       });
       setResultats(data.resultats || []);
       setTotal(data.total || 0);
@@ -81,7 +78,7 @@ const GestionQuestions: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [source, matiere, niveau, serie, sousSerie, recherche, peutGerer]);
+  }, [source, matiere, niveau, serie, recherche, peutGerer]);
 
   useEffect(() => {
     if (!token || !peutGerer) return;
@@ -98,39 +95,69 @@ const GestionQuestions: React.FC = () => {
     const params = new URLSearchParams();
     params.set("contexte_niveau", niveau);
     if (serie) params.set("contexte_serie", serie);
-    if (sousSerie) params.set("contexte_sous_serie", sousSerie);
     return `?${params.toString()}`;
   };
 
   const ouvrirEditeur = (titre: string, valeur: any, action: (data: any) => Promise<any>) => {
     setMessage("");
-    setJsonSaisi(JSON.stringify(valeur, null, 2));
-    setEditeur({ titre, valeur: JSON.stringify(valeur, null, 2), action });
+    setErreur("");
+    setFichierImage(null);
+    const copie = JSON.parse(JSON.stringify(valeur || {}));
+    setFormulaire(copie);
+    setEditeur({ titre, valeur: "", action });
+  };
+
+  const modifierChamp = (nom: string, valeur: any) => {
+    setFormulaire((ancien: any) => ({ ...ancien, [nom]: valeur }));
+  };
+
+  const imageActuelle = () => {
+    if (editeur?.titre.toLowerCase().includes("vidéo")) {
+      return formulaire.image || "";
+    }
+    return formulaire.situation && typeof formulaire.situation === "object"
+      ? formulaire.situation.image || ""
+      : "";
+  };
+
+  const televerserImage = async (fichier: File) => {
+    const donnees = new FormData();
+    donnees.append("fichier", fichier);
+    const { data } = await api.post("/api/gestion-questions/image", donnees);
+    return data.image as string;
   };
 
   const enregistrer = async () => {
     if (!editeur) return;
-    let objet: any;
-    try {
-      objet = JSON.parse(jsonSaisi);
-      if (!objet || Array.isArray(objet) || typeof objet !== "object") {
-        throw new Error("Le contenu doit être un objet JSON.");
-      }
-    } catch (e: any) {
-      setErreur("JSON invalide : " + e.message);
-      return;
-    }
+
+    const objet: any = { ...formulaire };
 
     try {
       setEnregistrement(true);
       setErreur("");
+
+      if (fichierImage) {
+        const cheminImage = await televerserImage(fichierImage);
+
+        if (editeur.titre.toLowerCase().includes("vidéo")) {
+          objet.image = cheminImage;
+        } else {
+          const situation = objet.situation && typeof objet.situation === "object"
+            ? { ...objet.situation }
+            : { texte: typeof objet.situation === "string" ? objet.situation : "" };
+          situation.image = cheminImage;
+          objet.situation = situation;
+        }
+      }
+
       const resultat = await editeur.action(objet);
-      setMessage(resultat.data?.message || "Modification enregistrée.");
+      setMessage(resultat.data?.message || "Enregistrement effectué.");
       setEditeur(null);
+      setFichierImage(null);
       await chargerFiltres();
       await chargerQuestions();
     } catch (e: any) {
-      setErreur(e.response?.data?.detail || "L'enregistrement a échoué.");
+      setErreur(e.response?.data?.detail || e.message || "L'enregistrement a échoué.");
     } finally {
       setEnregistrement(false);
     }
@@ -154,7 +181,7 @@ const GestionQuestions: React.FC = () => {
     const texte = typeof situation === "string" ? situation : situation.texte;
     const image = typeof situation === "object" ? situation.image : undefined;
     return (
-      <div className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-gray-700">
+      <div className="mb-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 p-3 text-sm text-gray-700 dark:text-slate-200">
         {texte && <p>{texte}</p>}
         {image && <img src={image} alt="Illustration" className="mt-3 max-h-64 rounded-lg object-contain" />}
       </div>
@@ -174,27 +201,27 @@ const GestionQuestions: React.FC = () => {
   };
 
   const carteQuestion = (q: any, index: number, actions?: React.ReactNode) => (
-    <article key={`${q.id ?? "q"}-${index}`} className="rounded-xl border bg-white p-5 shadow-sm">
+    <article key={`${q.id ?? "q"}-${index}`} className="rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">{q.notion || "Notion non précisée"}</span>
+        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800 dark:text-blue-200">{q.notion || "Notion non précisée"}</span>
         <div className="flex items-center gap-2">
-          {q.duration && <span className="text-xs text-gray-500">{q.duration} secondes</span>}
+          {q.duration && <span className="text-xs text-gray-500 dark:text-slate-400">{q.duration} secondes</span>}
           {actions}
         </div>
       </div>
       {afficherSituation(q.situation)}
-      <h3 className="mb-4 font-semibold text-gray-900">{q.question || "Énoncé non disponible"}</h3>
+      <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">{q.question || "Énoncé non disponible"}</h3>
       <div className="space-y-2">
         {(q.choix || []).map((choix: string, i: number) => {
           const bonne = String(q.bonne_reponse ?? "").trim().toLowerCase() === String(choix).trim().toLowerCase()
             || String(q.bonne_reponse ?? "") === String(i)
             || String(q.bonne_reponse ?? "") === String(i + 1);
-          return <div key={i} className={`rounded-lg border p-3 text-sm ${bonne ? "border-green-400 bg-green-50 text-green-800" : "border-gray-200 bg-gray-50 text-gray-700"}`}>
+          return <div key={i} className={`rounded-lg border p-3 text-sm ${bonne ? "border-green-400 bg-green-50 dark:bg-green-950/40 text-green-800" : "border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-slate-200"}`}>
             {String.fromCharCode(65 + i)}. {choix}{bonne && <strong className="ml-2">✓ Bonne réponse</strong>}
           </div>;
         })}
       </div>
-      {q.bonne_reponse !== undefined && <p className="mt-3 text-sm font-medium text-green-700">Réponse enregistrée : {String(q.bonne_reponse)}</p>}
+      {q.bonne_reponse !== undefined && <p className="mt-3 text-sm font-medium text-green-700 dark:text-green-300">Réponse enregistrée : {String(q.bonne_reponse)}</p>}
     </article>
   );
 
@@ -208,11 +235,11 @@ const GestionQuestions: React.FC = () => {
         <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
           {user.is_admin ? "Administration CODE" : "Espace enseignant CODE"}
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-gray-900 md:text-3xl">Gestion des questions et vidéos</h1>
-        <p className="mt-2 text-sm text-gray-500">Ajout, consultation, modification et suppression des contenus JSON.</p>
+        <h1 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white md:text-3xl">Gestion des questions et vidéos</h1>
+        <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">Ajout, consultation, modification et suppression des questions et vidéos.</p>
       </header>
 
-      <section className="grid grid-cols-1 gap-4 rounded-xl border bg-white p-4 shadow-sm md:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm md:grid-cols-4">
         <label className="text-sm font-medium">Matière
           <select value={matiere} onChange={(e) => setMatiere(e.target.value)} className={champ}>
             {filtres.matieres.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -229,26 +256,20 @@ const GestionQuestions: React.FC = () => {
             {filtres.series.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium">Sous-série
-          <select value={sousSerie} onChange={(e) => setSousSerie(e.target.value)} className={champ}>
-            <option value="">Toutes les sous-séries</option>
-            {filtres.sous_series.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
       </section>
 
       <section className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setSource("banque")} className={`${bouton} ${source === "banque" ? "bg-blue-700 text-white" : "bg-gray-100"}`}>Banque principale</button>
-        <button onClick={() => setSource("remediations")} className={`${bouton} ${source === "remediations" ? "bg-blue-700 text-white" : "bg-gray-100"}`}>Remédiations vidéo</button>
+        <button onClick={() => setSource("banque")} className={`${bouton} ${source === "banque" ? "bg-blue-700 text-white" : "bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100"}`}>Banque principale</button>
+        <button onClick={() => setSource("remediations")} className={`${bouton} ${source === "remediations" ? "bg-blue-700 text-white" : "bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100"}`}>Remédiations vidéo</button>
         {source === "banque" ? (
           <button onClick={() => ouvrirEditeur("Ajouter une question", {
-            id: "", niveau, matiere, serie: serie || "none", sous_serie: sousSerie || "none", notion: "", duration: 60,
+            id: "", niveau, matiere, serie: serie || "none", notion: "", duration: 60,
             situation: { texte: "" }, question: "", choix: ["", "", "", ""], bonne_reponse: ""
           }, (data) => api.post("/api/gestion-questions/banque" + contexteQuery(), data))}
             className={`${bouton} ml-auto bg-green-600 text-white`}>+ Ajouter une question</button>
         ) : (
           <button onClick={() => ouvrirEditeur("Ajouter une vidéo", {
-            id: "", titre: "", niveau, matiere, serie: serie || "none", sous_serie: sousSerie || "none", mois: [],
+            id: "", titre: "", niveau, matiere, serie: serie || "none", mois: [],
             videoUrl: "", notions: [], prerequis: [], questions: []
           }, (data) => api.post("/api/gestion-questions/videos" + contexteQuery(), data))}
             className={`${bouton} ml-auto bg-green-600 text-white`}>+ Ajouter une vidéo</button>
@@ -256,32 +277,32 @@ const GestionQuestions: React.FC = () => {
       </section>
 
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher une notion, une question ou une vidéo..." className="w-full rounded-lg border bg-white p-3 sm:max-w-xl" />
-        <div className="rounded-lg bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800">{total} question(s)</div>
+        <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher une notion, une question ou une vidéo..." className="w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 p-3 sm:max-w-xl" />
+        <div className="rounded-lg bg-blue-50 dark:bg-blue-950/40 px-4 py-3 text-sm font-semibold text-blue-800 dark:text-blue-200">{total} question(s)</div>
       </section>
 
-      {erreur && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{erreur}</div>}
-      {message && <div className="rounded-lg bg-green-50 p-4 text-sm text-green-700">{message}</div>}
+      {erreur && <div className="rounded-lg bg-red-50 dark:bg-red-950/40 p-4 text-sm text-red-700 dark:text-red-300">{erreur}</div>}
+      {message && <div className="rounded-lg bg-green-50 dark:bg-green-950/40 p-4 text-sm text-green-700 dark:text-green-300">{message}</div>}
 
-      {loading ? <p className="py-10 text-center text-gray-500">Chargement des données...</p> :
-        resultats.length === 0 ? <p className="rounded-xl bg-gray-50 p-10 text-center text-gray-500">Aucun résultat pour ces critères.</p> :
+      {loading ? <p className="py-10 text-center text-gray-500 dark:text-slate-400">Chargement des données...</p> :
+        resultats.length === 0 ? <p className="rounded-xl bg-gray-50 dark:bg-slate-800 p-10 text-center text-gray-500 dark:text-slate-400">Aucun résultat pour ces critères.</p> :
         source === "banque" ? (
           <div className="grid gap-4">
             {resultats.map((q, i) => carteQuestion(q, i,
               <>
                 <button onClick={() => ouvrirEditeur("Modifier la question", q, (data) => api.put(`/api/gestion-questions/banque/${encodeURIComponent(q.id)}` + contexteQuery(), data))} className={`${bouton} bg-amber-100 text-amber-800`}>Modifier</button>
-                {user?.is_admin && (<button onClick={() => supprimer("cette question", () => api.delete(`/api/gestion-questions/banque/${encodeURIComponent(q.id)}`))} className={`${bouton} bg-red-100 text-red-700`}>Supprimer</button>)}
+                {user?.is_admin && (<button onClick={() => supprimer("cette question", () => api.delete(`/api/gestion-questions/banque/${encodeURIComponent(q.id)}`))} className={`${bouton} bg-red-100 text-red-700 dark:text-red-300`}>Supprimer</button>)}
               </>
             ))}
           </div>
         ) : (
           <div className="space-y-6">
             {resultats.map((video, i) => (
-              <section key={`${video._index}-${i}`} className="rounded-xl border bg-white p-5 shadow-sm">
+              <section key={`${video._index}-${i}`} className="rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-gray-900">{video.titre || `Remédiation ${i + 1}`}</h2>
-                    <p className="mt-1 text-sm text-gray-500">{video.niveau} · {video.matiere} · {video.questions?.length || 0} question(s) affichée(s)</p>
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">{video.titre || `Remédiation ${i + 1}`}</h2>
+                    <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{video.niveau} · {video.matiere} · {video.questions?.length || 0} question(s) affichée(s)</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -300,10 +321,10 @@ const GestionQuestions: React.FC = () => {
                     >
                       Modifier vidéo
                     </button>
-                    {user?.is_admin && (<button onClick={() => supprimer("cette vidéo et ses questions", () => api.delete(`/api/gestion-questions/videos/${video._index}`))} className={`${bouton} bg-red-100 text-red-700`}>Supprimer vidéo</button>)}
+                    {user?.is_admin && (<button onClick={() => supprimer("cette vidéo et ses questions", () => api.delete(`/api/gestion-questions/videos/${video._index}`))} className={`${bouton} bg-red-100 text-red-700 dark:text-red-300`}>Supprimer vidéo</button>)}
                   </div>
                 </div>
-                {video.notions && <p className="mt-2 text-sm text-gray-600">Notions : {video.notions.join(", ")}</p>}
+                {video.notions && <p className="mt-2 text-sm text-gray-600 dark:text-slate-300">Notions : {video.notions.join(", ")}</p>}
                 {afficherVideo(video.videoUrl)}
                 <div className="mt-5 flex justify-end">
                   <button onClick={() => ouvrirEditeur("Ajouter une question à la vidéo", {
@@ -316,7 +337,7 @@ const GestionQuestions: React.FC = () => {
                   {(video.questions || []).map((q: any, j: number) => carteQuestion(q, j,
                     <>
                       <button onClick={() => ouvrirEditeur("Modifier la question de remédiation", {...q, _question_index: undefined}, (data) => api.put(`/api/gestion-questions/videos/${video._index}/questions/${q._question_index}` + contexteQuery(), data))} className={`${bouton} bg-amber-100 text-amber-800`}>Modifier</button>
-                      {user?.is_admin && (<button onClick={() => supprimer("cette question de remédiation", () => api.delete(`/api/gestion-questions/videos/${video._index}/questions/${q._question_index}`))} className={`${bouton} bg-red-100 text-red-700`}>Supprimer</button>)}
+                      {user?.is_admin && (<button onClick={() => supprimer("cette question de remédiation", () => api.delete(`/api/gestion-questions/videos/${video._index}/questions/${q._question_index}`))} className={`${bouton} bg-red-100 text-red-700 dark:text-red-300`}>Supprimer</button>)}
                     </>
                   ))}
                 </div>
@@ -328,16 +349,140 @@ const GestionQuestions: React.FC = () => {
 
       {editeur && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
-          <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">{editeur.titre}</h2>
-              <button onClick={() => setEditeur(null)} className="rounded-lg px-3 py-2 text-gray-600 hover:bg-gray-100">✕</button>
+          <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-gray-900 dark:text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-200 dark:border-slate-700 p-5">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{editeur.titre}</h2>
+              <button onClick={() => setEditeur(null)} className="rounded-lg px-3 py-2 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:bg-slate-700">✕</button>
             </div>
-            <p className="mb-2 text-sm text-gray-500">Modifie les champs JSON ci-dessous. Respecte le format de l’objet. Les champs obligatoires sont contrôlés par le serveur.</p>
-            <textarea value={jsonSaisi} onChange={(e) => setJsonSaisi(e.target.value)} spellCheck={false} className="min-h-[360px] flex-1 rounded-lg border bg-gray-950 p-4 font-mono text-sm text-green-300" />
-            <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setEditeur(null)} className={`${bouton} bg-gray-100`}>Annuler</button>
-              <button disabled={enregistrement} onClick={enregistrer} className={`${bouton} bg-blue-700 text-white disabled:opacity-50`}>{enregistrement ? "Enregistrement..." : "Enregistrer"}</button>
+
+            <div className="space-y-4 overflow-y-auto p-5">
+              {editeur.titre.toLowerCase().includes("vidéo") ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-semibold">Identifiant
+                      <input value={formulaire.id || ""} onChange={e => modifierChamp("id", e.target.value)} className={champ} placeholder="Identifiant de la vidéo" />
+                    </label>
+                    <label className="text-sm font-semibold">Titre de la vidéo *
+                      <input value={formulaire.titre || ""} onChange={e => modifierChamp("titre", e.target.value)} className={champ} />
+                    </label>
+                    <label className="text-sm font-semibold">Classe *
+                      <input value={formulaire.niveau || ""} onChange={e => modifierChamp("niveau", e.target.value)} className={champ} />
+                    </label>
+                    <label className="text-sm font-semibold">Matière *
+                      <input value={formulaire.matiere || ""} onChange={e => modifierChamp("matiere", e.target.value)} className={champ} />
+                    </label>
+                    <label className="text-sm font-semibold">Série
+                      <input value={formulaire.serie === "none" ? "" : formulaire.serie || ""} onChange={e => modifierChamp("serie", e.target.value || "none")} className={champ} placeholder="Facultatif" />
+                    </label>
+                    <label className="text-sm font-semibold">Lien de la vidéo
+                      <input value={formulaire.videoUrl || ""} onChange={e => modifierChamp("videoUrl", e.target.value)} className={champ} placeholder="https://..." />
+                    </label>
+                  </div>
+
+                  <label className="block text-sm font-semibold">Notions (une par ligne)
+                    <textarea value={(formulaire.notions || []).join("\n")} onChange={e => modifierChamp("notions", e.target.value.split("\n").map((v: string) => v.trim()).filter(Boolean))} className={champ} rows={3} />
+                  </label>
+                  <label className="block text-sm font-semibold">Prérequis (un par ligne)
+                    <textarea value={(formulaire.prerequis || []).join("\n")} onChange={e => modifierChamp("prerequis", e.target.value.split("\n").map((v: string) => v.trim()).filter(Boolean))} className={champ} rows={3} />
+                  </label>
+                  <label className="block text-sm font-semibold">Mois (un par ligne)
+                    <textarea value={(formulaire.mois || []).join("\n")} onChange={e => modifierChamp("mois", e.target.value.split("\n").map((v: string) => v.trim()).filter(Boolean))} className={champ} rows={3} />
+                  </label>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">Les questions déjà associées à cette vidéo sont conservées pendant sa modification.</p>
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-semibold">Identifiant
+                      <input value={formulaire.id || ""} onChange={e => modifierChamp("id", e.target.value)} className={champ} placeholder="Généré automatiquement si vide" />
+                    </label>
+                    {editeur.titre === "Ajouter une question" || editeur.titre === "Modifier la question" ? (
+                      <>
+                        <label className="text-sm font-semibold">Classe *
+                          <input value={formulaire.niveau || ""} onChange={e => modifierChamp("niveau", e.target.value)} className={champ} />
+                        </label>
+                        <label className="text-sm font-semibold">Matière *
+                          <input value={formulaire.matiere || ""} onChange={e => modifierChamp("matiere", e.target.value)} className={champ} />
+                        </label>
+                        <label className="text-sm font-semibold">Série
+                          <input value={formulaire.serie === "none" ? "" : formulaire.serie || ""} onChange={e => modifierChamp("serie", e.target.value || "none")} className={champ} placeholder="Facultatif" />
+                        </label>
+                      </>
+                    ) : null}
+                    <label className="text-sm font-semibold">Notion
+                      <input value={formulaire.notion || ""} onChange={e => modifierChamp("notion", e.target.value)} className={champ} />
+                    </label>
+                    <label className="text-sm font-semibold">Durée (secondes)
+                      <input type="number" min="1" value={formulaire.duration ?? 60} onChange={e => modifierChamp("duration", Number(e.target.value))} className={champ} />
+                    </label>
+                  </div>
+
+                  <label className="block text-sm font-semibold">Situation / contexte
+                    <textarea
+                      value={typeof formulaire.situation === "string" ? formulaire.situation : formulaire.situation?.texte || ""}
+                      onChange={e => modifierChamp("situation", {
+                        ...(formulaire.situation && typeof formulaire.situation === "object" ? formulaire.situation : {}),
+                        texte: e.target.value
+                      })}
+                      className={champ}
+                      rows={3}
+                      placeholder="Décrire la situation éventuelle..."
+                    />
+                  </label>
+                </>
+              )}
+
+              {!editeur.titre.toLowerCase().includes("vidéo") && (
+                <>
+                  <label className="block text-sm font-semibold">Énoncé de la question *
+                    <textarea value={formulaire.question || ""} onChange={e => modifierChamp("question", e.target.value)} className={champ} rows={3} />
+                  </label>
+
+                  <label className="block text-sm font-semibold">Choix de réponses (un par ligne) *
+                    <textarea
+                      value={(formulaire.choix || []).join("\n")}
+                      onChange={e => modifierChamp("choix", e.target.value.split("\n"))}
+                      className={champ}
+                      rows={5}
+                      placeholder={"Première réponse\nDeuxième réponse\nTroisième réponse\nQuatrième réponse"}
+                    />
+                  </label>
+
+                  <label className="block text-sm font-semibold">Bonne réponse *
+                    <input value={formulaire.bonne_reponse || ""} onChange={e => modifierChamp("bonne_reponse", e.target.value)} className={champ} placeholder="Saisir exactement la bonne réponse" />
+                  </label>
+                </>
+              )}
+
+              <div className="rounded-xl border border-dashed border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 p-4">
+                <label className="block text-sm font-semibold text-gray-800 dark:text-slate-100">
+                  Image associée (facultatif)
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={e => setFichierImage(e.target.files?.[0] || null)}
+                    className="mt-2 block w-full text-sm"
+                  />
+                </label>
+                <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Formats acceptés : JPG, PNG, WEBP et GIF. Maximum 8 Mo.</p>
+                {fichierImage && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">Nouvelle image : {fichierImage.name}</p>}
+                {imageActuelle() && !fichierImage && (
+                  <div className="mt-3">
+                    <p className="mb-2 text-xs text-gray-600 dark:text-slate-300">Image actuellement enregistrée :</p>
+                    <img src={imageActuelle()} alt="Image associée" className="max-h-48 rounded-lg border bg-white dark:bg-slate-900 object-contain" />
+                  </div>
+                )}
+                {fichierImage && (
+                  <img src={URL.createObjectURL(fichierImage)} alt="Aperçu de la nouvelle image" className="mt-3 max-h-48 rounded-lg border bg-white dark:bg-slate-900 object-contain" />
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 p-4">
+              <button onClick={() => { setEditeur(null); setFichierImage(null); }} className={`${bouton} bg-gray-200 dark:bg-slate-700`}>Annuler</button>
+              <button disabled={enregistrement} onClick={enregistrer} className={`${bouton} bg-blue-700 text-white disabled:opacity-50`}>
+                {enregistrement ? "Enregistrement..." : "Enregistrer"}
+              </button>
             </div>
           </div>
         </div>
