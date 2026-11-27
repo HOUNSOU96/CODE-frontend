@@ -71,7 +71,7 @@ import Projets from "./pages/Projets";
 
 import MesDocuments from "./pages/MesDocuments";
 import SecureDocument from "./pages/SecureDocument";
-import Bibliotheque from "./pages/Bibliotheque";
+
 
 // ==========================================================
 // PAGES PROTÉGÉES — ANCIENNE STRUCTURE

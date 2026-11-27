@@ -41,18 +41,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [erreur, setErreur] = useState<string | null>(null);
   const [isVerified, setIsVerified] = useState<boolean>(false);
 
-  const ADMINS = [
-    "deogratiashounsou@gmail.com",
-    "admin2@example.com",
-    "admin3@exemple.com",
-  ];
-
-  const isAdmin = (email?: string) =>
-    email
-      ? ADMINS.map((e) => e.toLowerCase()).includes(email.toLowerCase())
-      : false;
-
-  // ============================================================
+// ============================================================
   // RESTAURATION DE LA SESSION
   // ============================================================
   useEffect(() => {
@@ -69,7 +58,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
           const restoredUser: User = {
             ...parsedUser,
-            is_admin: isAdmin(parsedUser?.email),
+            is_admin: Boolean(parsedUser?.is_admin),
           };
 
           setUser(restoredUser);
@@ -113,7 +102,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       const userWithAdmin: User = {
         ...fetchedUser,
-        is_admin: isAdmin(fetchedUser?.email),
+        is_admin: Boolean(fetchedUser?.is_admin),
       };
 
       setUser(userWithAdmin);
@@ -138,7 +127,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const verifyOtp = (newToken: string, newUser: User) => {
     const userWithAdmin: User = {
       ...newUser,
-      is_admin: isAdmin(newUser?.email),
+      is_admin: Boolean(newUser?.is_admin),
     };
 
     setToken(newToken);
@@ -164,7 +153,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   ) => {
     const userWithAdmin: User = {
       ...newUser,
-      is_admin: isAdmin(newUser?.email),
+      is_admin: Boolean(newUser?.is_admin),
     };
 
     setToken(newToken);

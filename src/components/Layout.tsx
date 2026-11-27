@@ -1998,7 +1998,10 @@ const Layout: React.FC<LayoutProps> = ({
       user.is_admin === true ||
       (
         user.enseignant === true &&
-        user.enseignant_actif === true
+        user.enseignant_actif === true &&
+        user.is_verified === true &&
+        user.is_active === true &&
+        user.is_blocked !== true
       )
     );
 
@@ -2881,10 +2884,16 @@ const Layout: React.FC<LayoutProps> = ({
                         =========================================== */}
 
                     {!!user &&
-                      user.is_verified === true &&
-                      user.is_active === true &&
-                      user.is_blocked !== true &&
-                      canAccessTeacherQuestions && (
+                      (
+                        user.is_admin === true ||
+                        (
+                          user.enseignant === true &&
+                          user.enseignant_actif === true &&
+                          user.is_verified === true &&
+                          user.is_active === true &&
+                          user.is_blocked !== true
+                        )
+                      ) && (
                         <button
                           type="button"
                           onClick={() => {

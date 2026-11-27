@@ -141,6 +141,7 @@ export default function PdfJsViewer({
         canvas.style.height = `${Math.ceil(viewport.height)}px`;
 
         renderTask = page.render({
+          canvas,
           canvasContext: context,
           viewport,
           transform:

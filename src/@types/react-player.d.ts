@@ -87,6 +87,7 @@ declare module "react-player" {
   export interface ReactPlayerProps {
     url: string | string[];
     playing?: boolean;
+  progressInterval?: number;
     controls?: boolean;
     width?: string | number;
     height?: string | number;
@@ -96,14 +97,15 @@ declare module "react-player" {
     onReady?: () => void;
     onStart?: () => void;
     onDuration?: (duration: number) => void;
-    onProgress?: (state: { played: number; loaded: number }) => void;
+    onProgress?: (state: { played: number; loaded: number; playedSeconds: number; loadedSeconds?: number }) => void;
     config?: ReactPlayerConfig;
   }
 
   // -------------------- Composant --------------------
   export default class ReactPlayer extends Component<ReactPlayerProps> {
     static canPlay(url: string): boolean;
-     getInternalPlayer(): HTMLVideoElement | null;
+    seekTo(amount: number, type?: "seconds" | "fraction"): void;
+    getInternalPlayer(): HTMLVideoElement | null;
 
   }
 }

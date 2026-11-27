@@ -303,12 +303,16 @@ const RemediationFlowWrapper = () => {
          * ========================================================
          */
         try {
-          const module = await import(
-            /* @vite-ignore */
-            chemin
+          const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+          const response = await fetch(
+            `${apiBase}/api/videos/remediation?niveau=${encodeURIComponent(classe)}`
           );
 
-          const videos = module?.default;
+          if (!response.ok) {
+            throw new Error(`Erreur API vidéos : ${response.status}`);
+          }
+
+          const videos = await response.json();
 
           if (Array.isArray(videos)) {
             const enrichies = videos.map(

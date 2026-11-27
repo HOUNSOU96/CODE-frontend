@@ -17,14 +17,18 @@ const champ = "mt-1 w-full rounded-lg border border-gray-300 p-3 text-sm";
 const GestionQuestions: React.FC = () => {
   const { user, token } = useAuth();
 
-  const compteAutorise = Boolean(
-    user?.is_verified && user?.is_active && !user?.is_blocked
-  );
-
+  // L'administrateur bénéficie d'un accès prioritaire.
+  // L'enseignant doit satisfaire toutes les conditions.
   const peutGerer = Boolean(
-    compteAutorise && (
-      user?.is_admin ||
-      (user?.enseignant && user?.enseignant_actif)
+    user && (
+      user.is_admin === true ||
+      (
+        user.enseignant === true &&
+        user.enseignant_actif === true &&
+        user.is_verified === true &&
+        user.is_active === true &&
+        user.is_blocked !== true
+      )
     )
   );
 

@@ -5,7 +5,7 @@ const Medias: React.FC = () => {
 
   const navigate = useNavigate();
 
-  const apprentissages = [
+  const apprentissages: string[] = [
     // Les apprentissages de "Medias" seront ajoutés ici.
   ];
 

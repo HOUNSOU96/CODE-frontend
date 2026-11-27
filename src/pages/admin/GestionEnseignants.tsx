@@ -860,7 +860,7 @@ const GestionEnseignants: React.FC = () => {
 
                           const selected =
                             teacher.subjects.includes(
-                              subject
+                              subject.id
                             );
 
                           return (
@@ -870,7 +870,7 @@ const GestionEnseignants: React.FC = () => {
                               onClick={() =>
                                 modifierMatieres(
                                   teacher.id,
-                                  subject
+                                  subject.id
                                 )
                               }
                               disabled={isSaving}
@@ -892,7 +892,7 @@ const GestionEnseignants: React.FC = () => {
                               </span>
 
                               <span className="min-w-0">
-                                {subject}
+                                {subject.label}
                               </span>
 
                             </button>
@@ -933,7 +933,7 @@ const GestionEnseignants: React.FC = () => {
                                     size={12}
                                   />
 
-                                  {subject}
+                                  {SUBJECT_LABELS[subject] || subject}
                                 </span>
                               )
                             )}

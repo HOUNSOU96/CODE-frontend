@@ -1,6 +1,6 @@
 // 📁 buildRemediationPath.ts
 import { VideoData } from "@/types/progression";
-import remediationVideosRaw from "../backend/data/remediationVideos.json";
+import remediationVideosRaw from "../../../backend/data/remediationVideos.json";
 
 // ⚡️ On force le type du JSON
 const remediationVideos: VideoData[] = remediationVideosRaw as VideoData[];

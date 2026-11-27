@@ -32,6 +32,7 @@ interface Question {
   choix: string[];
   bonne_reponse: string;
   duration?: number;
+  is_active?: boolean;
 }
 
 interface VideoData {
@@ -805,6 +806,79 @@ const MesVideos: React.FC = () => {
   ) => {
     setSelectedQuestionsVideo(video);
   };
+
+  // Activer ou désactiver une question sans la supprimer.
+  const changerActivationQuestion = async (
+    videoId: string,
+    questionId: string,
+    isActive: boolean
+  ) => {
+    try {
+      const videoContexte =
+        videos.find((video) => String(video.id) === String(videoId)) ||
+        (selectedQuestionsVideo &&
+         String(selectedQuestionsVideo.id) === String(videoId)
+          ? selectedQuestionsVideo
+          : null);
+
+      if (!videoContexte?.niveau) {
+        throw new Error("Impossible de retrouver le niveau de la vidéo.");
+      }
+
+      const params = new URLSearchParams();
+      params.set("contexte_niveau", videoContexte.niveau);
+
+      const serieVideo = (videoContexte as any).serie;
+      const sousSerieVideo =
+        (videoContexte as any).sous_serie ||
+        (videoContexte as any).sousSerie;
+
+      if (serieVideo) {
+        params.set(
+          "contexte_serie",
+          Array.isArray(serieVideo) ? serieVideo[0] : serieVideo
+        );
+      }
+
+      if (sousSerieVideo) {
+        params.set(
+          "contexte_sous_serie",
+          Array.isArray(sousSerieVideo) ? sousSerieVideo[0] : sousSerieVideo
+        );
+      }
+
+      await api.patch(
+        `/api/gestion-questions/videos/${encodeURIComponent(videoId)}/questions/${encodeURIComponent(questionId)}/activation?${params.toString()}`,
+        { is_active: isActive }
+      );
+
+      const mettreAJourVideo = (video: VideoData): VideoData => {
+        if (String(video.id) !== String(videoId)) return video;
+
+        return {
+          ...video,
+          questions: (video.questions || []).map((question) =>
+            String(question.id) === String(questionId)
+              ? { ...question, is_active: isActive }
+              : question
+          ),
+        };
+      };
+
+      setVideos((previous) => previous.map(mettreAJourVideo));
+
+      setSelectedQuestionsVideo((previous) =>
+        previous ? mettreAJourVideo(previous) : previous
+      );
+    } catch (error: any) {
+      console.error("Erreur de changement d'activation :", error);
+      window.alert(
+        error?.response?.data?.detail ||
+        "Impossible de modifier l'état de cette question."
+      );
+    }
+  };
+
 
   // ==========================================================
   // FERMER LES QUESTIONS D'UNE VIDÉO
@@ -2024,6 +2098,44 @@ const MesVideos: React.FC = () => {
                                 {question.question ||
                                   "Question sans texte"}
                               </h3>
+
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                {question.is_active === false ? (
+                                  <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                                    Désactivée
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                    Active
+                                  </span>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    changerActivationQuestion(
+                                      selectedQuestionsVideo.id,
+                                      question.id,
+                                      question.is_active === false
+                                    )
+                                  }
+                                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                                    question.is_active === false
+                                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                      : "bg-red-600 text-white hover:bg-red-700"
+                                  }`}
+                                  title={
+                                    question.is_active === false
+                                      ? "Réactiver cette question"
+                                      : "Désactiver cette question"
+                                  }
+                                >
+                                  {question.is_active === false
+                                    ? "Réactiver"
+                                    : "Désactiver"}
+                                </button>
+                              </div>
+
 
                               {question.choix &&
                               question.choix.length > 0 && (
