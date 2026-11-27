@@ -2,6 +2,8 @@ import React, { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "@/utils/axios";
+import AdminProjetsPanel from "@/components/projets/AdminProjetsPanel";
+import { useAuth } from "@/context/AuthContext";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,6 +20,8 @@ import {
   User,
   X,
   Info,
+  Image as ImageIcon,
+  Video,
 } from "lucide-react";
 
 // ============================================================
@@ -29,6 +33,14 @@ import {
   saveOfflineData,
   STORES,
 } from "@/offline/offlineDB";
+
+interface ProjetMediaPublic {
+  id: number;
+  media_type: "image" | "video";
+  url: string;
+  caption?: string | null;
+  display_order: number;
+}
 
 interface ProjetPublic {
   id: number;
@@ -43,6 +55,7 @@ interface ProjetPublic {
   impact?: string | null;
   categorie?: string | null;
   date_publication?: string | null;
+  medias?: ProjetMediaPublic[];
 }
 
 // ============================================================
@@ -110,10 +123,13 @@ type FenetreActive =
 
 const Projets: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [projets, setProjets] = useState<ProjetPublic[]>([]);
+  const [projetsAdmin, setProjetsAdmin] = useState<ProjetPublic[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [fichiersMedia, setFichiersMedia] = useState<File[]>([]);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -288,6 +304,35 @@ const Projets: React.FC = () => {
   useEffect(() => {
     chargerProjets();
   }, []);
+
+  /*
+   * Chargement séparé des idées réservées à l'administration.
+   * Ces données ne sont jamais enregistrées dans le cache public.
+   */
+  const chargerProjetsAdmin = async () => {
+    if (!user?.is_admin) {
+      setProjetsAdmin([]);
+      return;
+    }
+
+    try {
+      const response = await api.get("/api/projets/admin/toutes");
+      setProjetsAdmin(
+        Array.isArray(response.data) ? response.data : []
+      );
+    } catch (err) {
+      console.error("Erreur chargement projets administratifs :", err);
+      setProjetsAdmin([]);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.is_admin) {
+      chargerProjetsAdmin();
+    } else {
+      setProjetsAdmin([]);
+    }
+  }, [user?.is_admin]);
 
   /*
    * ============================================================
@@ -578,33 +623,27 @@ const Projets: React.FC = () => {
       return;
     }
 
+    const horsConnexion =
+      typeof navigator !== "undefined" && !navigator.onLine;
+
+    // Les médias ne sont jamais placés dans la file JSON textuelle.
+    if (horsConnexion && fichiersMedia.length > 0) {
+      setError(
+        "L'envoi des images et vidéos nécessite une connexion Internet. Vos fichiers sont conservés dans le formulaire : reconnectez-vous puis réessayez."
+      );
+      return;
+    }
+
     try {
       setSubmitting(true);
 
-      /*
-       * ========================================================
-       * 📡 MODE HORS CONNEXION
-       * ========================================================
-       *
-       * L'idée est conservée localement.
-       * Elle sera envoyée au backend par le mécanisme
-       * de synchronisation de syncQueue lorsque la
-       * connexion sera disponible.
-       */
-
-      if (
-        typeof navigator !== "undefined" &&
-        !navigator.onLine
-      ) {
+      if (horsConnexion) {
         await enregistrerSoumissionHorsConnexion();
 
         setMessage(
           "Votre idée a été enregistrée sur cet appareil. Elle sera envoyée à l'équipe CODE dès que la connexion Internet sera rétablie."
         );
 
-        /*
-         * RÉINITIALISATION DU FORMULAIRE
-         */
         setForm({
           nom: "",
           prenom: "",
@@ -622,46 +661,68 @@ const Projets: React.FC = () => {
           declaration_droits: false,
         });
 
+        setFichiersMedia([]);
         setEtape(1);
         setFenetreActive(null);
 
-        window.scrollTo({
-          top: 0,
-          behavior: "smooth",
-        });
-
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
 
-      /*
-       * ========================================================
-       * 🌐 MODE CONNECTÉ
-       * ========================================================
-       */
+      let response;
 
-      const response = await api.post(
-        "/api/projets/soumettre",
-        {
+      if (fichiersMedia.length > 0) {
+        const donnees = new FormData();
+
+        const champs = {
           ...form,
-          probleme:
-            form.probleme.trim() || null,
-          solution:
-            form.solution.trim() || null,
-          vision:
-            form.vision.trim() || null,
-          impact:
-            form.impact.trim() || null,
-        }
-      );
+          nom: form.nom.trim(),
+          prenom: form.prenom.trim(),
+          email: form.email.trim(),
+          telephone: form.telephone.trim(),
+          pays: form.pays.trim(),
+          titre: form.titre.trim(),
+          description: form.description.trim(),
+          probleme: form.probleme.trim(),
+          solution: form.solution.trim(),
+          vision: form.vision.trim(),
+          impact: form.impact.trim(),
+          categorie: form.categorie,
+          consentement_publication: String(form.consentement_publication),
+          declaration_droits: String(form.declaration_droits),
+        };
+
+        Object.entries(champs).forEach(([cle, valeur]) => {
+          donnees.append(cle, String(valeur ?? ""));
+        });
+
+        fichiersMedia.forEach((fichier) => {
+          donnees.append("medias", fichier);
+        });
+
+        response = await api.post(
+          "/api/projets/soumettre-multimedia",
+          donnees,
+          {}
+        );
+      } else {
+        response = await api.post(
+          "/api/projets/soumettre",
+          {
+            ...form,
+            probleme: form.probleme.trim() || null,
+            solution: form.solution.trim() || null,
+            vision: form.vision.trim() || null,
+            impact: form.impact.trim() || null,
+          }
+        );
+      }
 
       setMessage(
         response.data?.message ||
-          "Votre idée a bien été soumise à l'équipe CODE pour examen."
+          "Votre projet a bien été soumis à l'équipe CODE pour examen."
       );
 
-      /*
-       * RÉINITIALISATION DU FORMULAIRE
-       */
       setForm({
         nom: "",
         prenom: "",
@@ -679,37 +740,26 @@ const Projets: React.FC = () => {
         declaration_droits: false,
       });
 
+      setFichiersMedia([]);
       setEtape(1);
-
-      /*
-       * On ferme la fenêtre après la soumission.
-       */
       setFenetreActive(null);
 
       await chargerProjets();
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
-    } catch (err: any) {
-      console.error(
-        "Erreur soumission projet :",
-        err
-      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
 
-      /*
-       * ========================================================
-       * 🔄 FALLBACK
-       *
-       * Même si navigator.onLine indique "connecté",
-       * la requête peut échouer à cause d'une connexion
-       * instable ou inexistante.
-       *
-       * Dans ce cas, on place également la soumission
-       * dans la file hors connexion.
-       * ========================================================
-       */
+    } catch (err: any) {
+      console.error("Erreur soumission projet :", err);
+
+      // Un projet multimédia ne doit jamais être ajouté à la file JSON
+      // car cela ferait perdre les fichiers sélectionnés.
+      if (fichiersMedia.length > 0) {
+        setError(
+          err?.response?.data?.detail ||
+          "L'envoi des médias a échoué. Vos fichiers restent sélectionnés : vérifiez votre connexion et réessayez."
+        );
+        return;
+      }
 
       try {
         await enregistrerSoumissionHorsConnexion();
@@ -738,10 +788,8 @@ const Projets: React.FC = () => {
         setEtape(1);
         setFenetreActive(null);
 
-        window.scrollTo({
-          top: 0,
-          behavior: "smooth",
-        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+
       } catch (queueError) {
         console.error(
           "Erreur enregistrement soumission hors connexion :",
@@ -750,8 +798,8 @@ const Projets: React.FC = () => {
 
         setError(
           err?.response?.data?.detail ||
-            err?.response?.data?.message ||
-            "Impossible de soumettre votre idée."
+          err?.response?.data?.message ||
+          "Impossible de soumettre votre idée."
         );
       }
     } finally {
@@ -759,13 +807,7 @@ const Projets: React.FC = () => {
     }
   };
 
-  /*
-   * ============================================================
-   * FORMATAGE DES DATES
-   * ============================================================
-   */
-
-  const formatDate = (
+    const formatDate = (
     date?: string | null
   ) => {
     if (!date) return "";
@@ -852,7 +894,7 @@ const Projets: React.FC = () => {
         </div>
 
         {/* =========================================================
-            HERO
+            HERO — IDENTITÉ AFRICAINE DE CODE
         ========================================================= */}
 
         <motion.section
@@ -863,87 +905,188 @@ const Projets: React.FC = () => {
             relative overflow-hidden
             rounded-3xl
             bg-gradient-to-br
-            from-blue-700
-            via-indigo-700
-            to-purple-800
-            text-white
-            shadow-2xl
-            mb-8
+            from-slate-950 via-blue-950 to-indigo-950
+            text-white shadow-2xl mb-8
+            border border-blue-900/40
           "
         >
-          <div className="absolute -top-24 -right-24 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
+          <div className="absolute -top-28 -right-20 w-80 h-80 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
 
-          <div className="absolute -bottom-32 -left-20 w-80 h-80 bg-cyan-400/10 rounded-full blur-3xl" />
+          <div className="relative p-6 md:p-10 lg:p-12">
 
-          <div className="relative p-7 md:p-12 lg:p-14">
+            {/* IDENTITÉ : AFRIQUE ET CODE */}
+
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 md:gap-7 mb-9">
+
+              {/* SILHOUETTE AFRICAINE SVG */}
+
+              <div className="
+                w-32 h-36 md:w-40 md:h-44 shrink-0
+                flex items-center justify-center
+                rounded-3xl bg-white/5
+                border border-white/10 shadow-inner
+              ">
+                <svg
+                  viewBox="0 0 180 210"
+                  role="img"
+                  aria-label="Silhouette stylisée de l'Afrique"
+                  className="w-24 h-28 md:w-32 md:h-36 drop-shadow-xl"
+                >
+                  <defs>
+                    <linearGradient id="afriqueCodeGradient" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#67e8f9" />
+                      <stop offset="50%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#2563eb" />
+                    </linearGradient>
+                  </defs>
+
+                  <path
+                    d="
+                      M73 7 L91 12 105 8 119 18 132 20
+                      139 34 151 42 148 57 158 70
+                      151 84 145 98 139 111 132 127
+                      126 145 116 158 111 174 100 190
+                      91 205 83 193 77 178 68 166
+                      60 153 53 141 42 132 35 117
+                      27 104 20 89 25 76 19 62
+                      28 49 35 37 49 31 56 19 Z
+                    "
+                    fill="url(#afriqueCodeGradient)"
+                    stroke="#bae6fd"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+
+                  <path
+                    d="M145 159 L153 165 157 178 151 185 145 176 Z"
+                    fill="#38bdf8"
+                    stroke="#bae6fd"
+                    strokeWidth="1.5"
+                  />
+
+                  <circle cx="89" cy="92" r="5" fill="white" />
+                  <circle cx="89" cy="92" r="11" fill="none" stroke="white" strokeOpacity=".45" />
+                </svg>
+              </div>
+
+              {/* LOGO CODE */}
+
+              <div className="text-center sm:text-left pt-1">
+
+                <div className="flex flex-col sm:flex-row items-center gap-3 mb-3">
+
+                  <img
+                    src="/code.png"
+                    alt="Logo CODE"
+                    className="
+                      w-16 h-16 md:w-20 md:h-20
+                      rounded-2xl object-cover
+                      bg-white shadow-xl
+                      border border-white/20
+                    "
+                  />
+
+                  <div>
+                    <p className="text-3xl md:text-5xl font-black tracking-wider">
+                      CODE
+                    </p>
+
+                    <p className="text-cyan-200 text-sm md:text-base font-semibold tracking-wide">
+                      L'écosystème éducatif mondial
+                    </p>
+                  </div>
+
+                </div>
+
+                <p className="text-xs md:text-sm text-blue-200 font-medium tracking-wide">
+                  CONNAÎTRE · IMAGINER · CONSTRUIRE · TRANSMETTRE
+                </p>
+
+                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-xs md:text-sm text-cyan-100">
+                  <Globe2 size={15} />
+                  <span>Une vision ouverte sur l'Afrique et le monde</span>
+                </div>
+
+              </div>
+            </div>
+
+            {/* PRÉSENTATION DE LA RUBRIQUE */}
+
             <div className="max-w-4xl">
 
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-sm mb-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-sm mb-4">
                 <Sparkles size={16} />
                 <span>Une idée peut survivre à son époque</span>
               </div>
 
               <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight">
-                Projets & Idées
+                Projets <span className="text-cyan-300">&</span> Idées
               </h1>
 
               <p className="mt-5 text-blue-100 text-base md:text-lg leading-relaxed max-w-3xl">
-                CODE veut préserver les idées et les rêves qui n'ont
-                pas pu être réalisés, afin qu'ils puissent être
-                découverts, étudiés, adaptés et éventuellement
-                concrétisés par les générations présentes et futures.
+                Les grandes réalisations commencent souvent par une idée.
+                CODE préserve les projets, les inventions et les rêves qui
+                n'ont pas encore trouvé les moyens de se concrétiser, afin
+                que chacun puisse les découvrir, les étudier, les améliorer
+                et leur donner une nouvelle vie.
+              </p>
+
+              <p className="mt-4 text-cyan-200 text-sm md:text-base font-semibold italic">
+                Tout ce qui est enseignable doit pouvoir trouver sa place sur CODE.
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row gap-3">
-
-                {/* BOUTON 1 */}
 
                 <button
                   type="button"
                   onClick={ouvrirSoumission}
                   className="
                     inline-flex items-center justify-center gap-2
-                    px-6 py-3.5
-                    rounded-xl
-                    bg-white
-                    text-blue-700
-                    font-bold
-                    hover:bg-blue-50
-                    transition
-                    shadow-lg
+                    px-6 py-3.5 rounded-xl
+                    bg-white text-blue-800 font-bold
+                    hover:bg-cyan-50 hover:-translate-y-0.5
+                    transition shadow-lg
                   "
                 >
                   <Lightbulb size={19} />
                   Déposer une idée
                 </button>
 
-                {/* BOUTON 2 */}
-
                 <button
                   type="button"
                   onClick={ouvrirMemoire}
                   className="
                     inline-flex items-center justify-center gap-2
-                    px-6 py-3.5
-                    rounded-xl
-                    bg-white/10
-                    border border-white/25
-                    text-white
-                    font-semibold
-                    hover:bg-white/20
-                    transition
+                    px-6 py-3.5 rounded-xl
+                    bg-white/10 border border-white/25
+                    text-white font-semibold
+                    hover:bg-white/20 transition
                   "
                 >
                   <FileText size={19} />
                   Explorer les idées
+                  <ArrowRight size={17} />
                 </button>
 
               </div>
             </div>
+
           </div>
         </motion.section>
 
-        {/* =========================================================
+        <AdminProjetsPanel
+          projets={projetsAdmin}
+          onRefresh={async () => {
+            await Promise.all([
+              chargerProjets(),
+              chargerProjetsAdmin(),
+            ]);
+          }}
+          disabled={isOffline}
+        />
+
+                {/* =========================================================
             MESSAGE DE SUCCÈS
         ========================================================= */}
 
@@ -2013,7 +2156,110 @@ const Projets: React.FC = () => {
 
                           </div>
 
+
+                          {/* MÉDIAS DU PROJET */}
+
+                          <div className="mb-6 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/20 p-5">
+                            <div className="flex items-center gap-2 mb-2">
+                              <ImageIcon size={20} className="text-blue-600" />
+                              <h4 className="font-bold text-slate-900 dark:text-white">
+                                Illustrer votre projet
+                              </h4>
+                            </div>
+
+                            <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
+                              Vous pouvez joindre jusqu'à 5 images ou vidéos pour présenter votre réalisation.
+                              Les images sont limitées à 8 Mo et les vidéos à 50 Mo chacune.
+                            </p>
+
+                            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-300 dark:border-blue-800 bg-white/70 dark:bg-slate-900/50 p-5 cursor-pointer hover:bg-blue-50 dark:hover:bg-slate-800 transition">
+                              <div className="flex items-center gap-3 text-blue-700 dark:text-blue-300">
+                                <ImageIcon size={22} />
+                                <Video size={22} />
+                              </div>
+                              <span className="font-semibold text-sm text-slate-800 dark:text-slate-100">
+                                Sélectionner des images ou vidéos
+                              </span>
+                              <span className="text-xs text-slate-500">
+                                JPG, PNG, WEBP, GIF, MP4, WEBM, MOV
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                                multiple
+                                className="hidden"
+                                onChange={(event) => {
+                                  const selection = Array.from(event.target.files || []);
+                                  const autorises = [
+                                    "image/jpeg", "image/png", "image/webp", "image/gif",
+                                    "video/mp4", "video/webm", "video/quicktime"
+                                  ];
+
+                                  if (selection.length > 5) {
+                                    setError("Vous pouvez joindre au maximum 5 fichiers.");
+                                    event.target.value = "";
+                                    return;
+                                  }
+
+                                  const invalide = selection.find((file) => {
+                                    if (!autorises.includes(file.type)) return true;
+                                    const limite = file.type.startsWith("video/")
+                                      ? 50 * 1024 * 1024
+                                      : 8 * 1024 * 1024;
+                                    return file.size > limite;
+                                  });
+
+                                  if (invalide) {
+                                    setError("Un fichier possède un format non accepté ou dépasse la taille autorisée.");
+                                    event.target.value = "";
+                                    return;
+                                  }
+
+                                  setError("");
+                                  setFichiersMedia(selection);
+                                }}
+                              />
+                            </label>
+
+                            {fichiersMedia.length > 0 && (
+                              <div className="mt-4 space-y-2">
+                                {fichiersMedia.map((fichier, index) => (
+                                  <div key={`${fichier.name}-${index}`} className="flex items-center justify-between gap-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      {fichier.type.startsWith("video/") ? (
+                                        <Video size={18} className="shrink-0 text-purple-600" />
+                                      ) : (
+                                        <ImageIcon size={18} className="shrink-0 text-blue-600" />
+                                      )}
+                                      <span className="truncate text-sm text-slate-700 dark:text-slate-200">
+                                        {fichier.name}
+                                      </span>
+                                      <span className="shrink-0 text-xs text-slate-400">
+                                        {(fichier.size / (1024 * 1024)).toFixed(1)} Mo
+                                      </span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setFichiersMedia((anciens) => anciens.filter((_, i) => i !== index))}
+                                      className="p-1 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                      aria-label={`Retirer ${fichier.name}`}
+                                    >
+                                      <X size={17} />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {isOffline && fichiersMedia.length > 0 && (
+                              <p className="mt-3 text-sm text-orange-700 dark:text-orange-300">
+                                L'envoi des médias nécessite une connexion Internet. Vos fichiers restent sélectionnés dans ce formulaire.
+                              </p>
+                            )}
+                          </div>
+
                           {/* CONSENTEMENT */}
+
 
                           <div className="space-y-4">
 
@@ -2474,6 +2720,32 @@ const Projets: React.FC = () => {
                                 </span>
 
                               </div>
+
+                              {projet.medias && projet.medias.length > 0 && (
+                                <div className="mb-4 overflow-hidden rounded-xl">
+                                  {projet.medias[0].media_type === "video" ? (
+                                    <video
+                                      src={projet.medias[0].url}
+                                      controls
+                                      preload="metadata"
+                                      playsInline
+                                      className="w-full max-h-64 object-cover bg-black"
+                                    />
+                                  ) : (
+                                    <img
+                                      src={projet.medias[0].url}
+                                      alt={projet.medias[0].caption || projet.titre}
+                                      loading="lazy"
+                                      className="w-full max-h-64 object-cover"
+                                    />
+                                  )}
+                                  {projet.medias.length > 1 && (
+                                    <p className="px-3 py-2 text-xs text-slate-500 bg-slate-100 dark:bg-slate-900">
+                                      + {projet.medias.length - 1} autre(s) média(s)
+                                    </p>
+                                  )}
+                                </div>
+                              )}
 
                               <h3 className="
                                 text-lg
@@ -2976,6 +3248,53 @@ const Projets: React.FC = () => {
                 {/* CONTENU */}
 
                 <div className="p-6 md:p-8 space-y-7">
+
+                  {/* GALERIE DU PROJET */}
+
+                  {projetSelectionne.medias && projetSelectionne.medias.length > 0 && (
+                    <section>
+                      <h3 className="text-sm uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 mb-4">
+                        Images et vidéos du projet
+                      </h3>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {projetSelectionne.medias.map((media) => (
+                          <div
+                            key={media.id}
+                            className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
+                          >
+                            {media.media_type === "video" ? (
+                              <video
+                                src={media.url}
+                                controls
+                                preload="metadata"
+                                playsInline
+                                className="w-full max-h-[420px] object-contain bg-black"
+                              />
+                            ) : (
+                              <a
+                                href={media.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <img
+                                  src={media.url}
+                                  alt={media.caption || projetSelectionne.titre}
+                                  loading="lazy"
+                                  className="w-full max-h-[420px] object-contain"
+                                />
+                              </a>
+                            )}
+                            {media.caption && (
+                              <p className="p-3 text-sm text-slate-600 dark:text-slate-300">
+                                {media.caption}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
 
                   {/* L'IDÉE */}
 
