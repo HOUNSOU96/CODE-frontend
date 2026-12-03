@@ -590,22 +590,9 @@ useExitNotifier({
 
     /* ========================================================
        VALIDATION PARAMÈTRES
+       Pas de redirection automatique vers l'accueil :
+       l'écran commun gère les parcours sans ressources.
     ======================================================== */
-
-    useEffect(() => {
-      if (!matiere) {
-        navigate("/", {
-          replace: true,
-          state: {
-            message: "Veuillez choisir une matière avant d'accéder à l'évaluation."
-          }
-        });
-      }
-    }, [
-      niveau,
-      matiere,
-      navigate,
-    ]);
 
     /* ========================================================
        VIDÉOS
@@ -3220,43 +3207,53 @@ useExitNotifier({
 
     if (!orderedVideos.length) {
       return (
-        <div className="text-center mt-20 text-white bg-black min-h-screen p-8">
-          <p className="text-xl font-bold mb-3">
-            Aucune vidéo de remédiation
-            disponible.
-          </p>
+        <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4 py-12">
+          <div className="w-full max-w-2xl text-center">
 
-          <p className="text-gray-400">
-            Matière :{" "}
-            {matiere}
-          </p>
+            <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-blue-500/10 border border-blue-400/20">
+              <span className="text-5xl" role="img" aria-label="Livre">
+                📚
+              </span>
+            </div>
 
-          <p className="text-gray-400">
-            Matière normalisée :{" "}
-            {normalizeMatiere(
-              matiere
-            )}
-          </p>
-
-          <p className="text-gray-400">
-            Niveau :{" "}
-            {niveau}
-          </p>
-
-          {serieEffective && (
-            <p className="text-gray-400">
-              Série :{" "}
-              {serieEffective}
+            <p className="text-sm font-bold uppercase tracking-[0.25em] text-blue-400 mb-3">
+              CODE — Apprendre autrement
             </p>
-          )}
 
-          <p className="text-xs text-gray-600 mt-6">
-            Consulte la console du
-            navigateur pour voir les
-            données retournées par
-            l'API et le résultat du
-            filtrage.
-          </p>
+            <h1 className="text-3xl sm:text-4xl font-extrabold mb-5">
+              Contenu en préparation
+            </h1>
+
+            <p className="text-gray-300 text-base sm:text-lg leading-relaxed mb-4">
+              Les ressources pédagogiques de ce parcours sont en cours de préparation.
+            </p>
+
+            <p className="text-gray-400 text-sm sm:text-base leading-relaxed mb-8">
+              Les vidéos de remédiation et les activités d'apprentissage
+              seront disponibles progressivement sur CODE.
+              Merci pour votre patience !
+            </p>
+
+            {!navigator.onLine && (
+              <p className="text-yellow-400 text-sm mb-6">
+                Vous êtes hors connexion. Vérifiez votre connexion Internet.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                window.history.length > 1
+                  ? navigate(-1)
+                  : navigate("/")
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-7 py-3 font-semibold text-white shadow-lg transition-all"
+            >
+              <span aria-hidden="true">←</span>
+              Retour au parcours
+            </button>
+
+          </div>
         </div>
       );
     }
