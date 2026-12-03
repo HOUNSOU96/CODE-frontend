@@ -130,7 +130,7 @@ const Langues: React.FC = () => {
   // ==========================================================
 
   const handleChoice = (langue: Langue) => {
-    navigate(`/evaluation/academique/langues/${langue.id}`);
+    navigate(`/evaluation/academique/langues/${langue.id}?matiere=${encodeURIComponent(langue.id)}`);
   };
 
   // ==========================================================

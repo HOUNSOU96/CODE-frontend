@@ -34,7 +34,7 @@ et les ressources du continent africain. </p> </div>
         className="w-40 sm:w-44 md:w-48 h-48 perspective cursor-pointer"
         whileHover={{ scale: 1.05 }}
         onClick={() =>
-          navigate(`/evaluation/afrique/geographie-afrique/${item.id}`)
+          navigate(`/evaluation/afrique/geographie-afrique/${item.id}?matiere=geographieafrique`)
         }
       >
         <div className="card-3d w-full h-full">

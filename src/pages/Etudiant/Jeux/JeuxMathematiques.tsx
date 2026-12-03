@@ -36,7 +36,7 @@ const JeuxMathematiques: React.FC = () => {
 
       <div
         className="w-40 sm:w-44 md:w-48 h-48 perspective cursor-pointer"
-        onClick={() => navigate("/evaluation")}
+        onClick={() => navigate("/evaluation?matiere=maths")}
       >
         <motion.div
           className="card-3d w-full h-full rounded-xl"

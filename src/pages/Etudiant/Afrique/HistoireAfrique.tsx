@@ -34,7 +34,7 @@ qui ont façonné l'histoire du continent africain. </p> </div>
         className="w-40 sm:w-44 md:w-48 h-48 perspective cursor-pointer"
         whileHover={{ scale: 1.05 }}
         onClick={() =>
-          navigate(`/evaluation/afrique/histoire-afrique/${item.id}`)
+          navigate(`/evaluation/afrique/histoire-afrique/${item.id}?matiere=histoireafrique`)
         }
       >
         <div className="card-3d w-full h-full">

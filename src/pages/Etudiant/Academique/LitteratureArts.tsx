@@ -124,7 +124,7 @@ const LitteratureArts: React.FC = () => {
   // ==========================================================
 
   const handleChoice = (domaine: Domaine) => {
-    navigate(`/evaluation/academique/litterature-arts/${domaine.id}`);
+    navigate(`/evaluation/academique/litterature-arts/${domaine.id}?matiere=${encodeURIComponent(domaine.id)}`);
   };
 
   // ==========================================================

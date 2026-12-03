@@ -176,6 +176,7 @@ import LitteratureArts from "./pages/Etudiant/Academique/LitteratureArts";
 import SciencesHumainesSociales from "./pages/Etudiant/Academique/SciencesHumainesSociales";
 import SciencesTerre from "./pages/Etudiant/Academique/SciencesTerre";
 import SciencesVie from "./pages/Etudiant/Academique/SciencesVie";
+import SousDomaineAcademique from "./pages/Etudiant/Academique/SousDomaineAcademique";
 
 import Afrique from "./pages/Etudiant/Afrique/Afrique";
 import CulturesAfricaines from "./pages/Etudiant/Afrique/CulturesAfricaines";
@@ -987,6 +988,21 @@ const AnimatedRoutes: React.FC = () => {
             <RequireAuth>
               <Layout>
                 <SciencesVie />
+              </Layout>
+            </RequireAuth>
+          }
+        />
+
+        {/* ==================================================
+            SOUS-DOMAINES ACADÉMIQUES — ROUTE GÉNÉRIQUE
+            ================================================== */}
+
+        <Route
+          path="/domaines/academique/:domaine/:sousDomaine"
+          element={
+            <RequireAuth>
+              <Layout>
+                <SousDomaineAcademique />
               </Layout>
             </RequireAuth>
           }
@@ -2056,7 +2072,30 @@ const AnimatedRoutes: React.FC = () => {
             ================================================== */}
 
         <Route
+          path="/evaluation"
+          element={
+            <RequireAuth>
+              <Layout>
+                <Evaluation />
+              </Layout>
+            </RequireAuth>
+          }
+        />
+
+        <Route
           path="/evaluation/:domaine/:sousDomaine/:apprentissage"
+          element={
+            <RequireAuth>
+              <Layout>
+                <Evaluation />
+              </Layout>
+            </RequireAuth>
+          }
+        />
+
+        {/* Compatibilité avec les anciennes navigations d'évaluation */}
+        <Route
+          path="/evaluation/*"
           element={
             <RequireAuth>
               <Layout>

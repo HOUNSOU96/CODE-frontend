@@ -125,7 +125,7 @@ const SciencesHumainesSociales: React.FC = () => {
 
   const handleChoice = (sousDomaine: SousDomaine) => {
     navigate(
-      `/evaluation/academique/sciences-humaines-sociales/${sousDomaine.id}`
+      `/evaluation/academique/sciences-humaines-sociales/${sousDomaine.id}?matiere=${encodeURIComponent(sousDomaine.id)}`
     );
   };
 

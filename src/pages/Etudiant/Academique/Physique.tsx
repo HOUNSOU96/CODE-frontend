@@ -115,7 +115,7 @@ const Physique: React.FC = () => {
   // ==========================================================
 
   const handleChoice = (id: string) => {
-    navigate(`/evaluation?notion=${id}`);
+    navigate(`/evaluation?matiere=physique&notion=${encodeURIComponent(id)}`);
   };
 
   // ==========================================================

@@ -213,12 +213,16 @@ const isVideoForSubject = (
   video: VideoData,
   matiere: string
 ): boolean => {
-  if (!video.matiere) {
-    return true;
+  const matiereVideo = video.matiere?.trim();
+
+  // Les anciennes vidéos sans matière restent réservées
+  // aux mathématiques, qui constituent la banque historique.
+  if (!matiereVideo) {
+    return normalizeMatiere(matiere) === "maths";
   }
 
   return (
-    normalizeMatiere(video.matiere) ===
+    normalizeMatiere(matiereVideo) ===
     normalizeMatiere(matiere)
   );
 };
@@ -543,12 +547,17 @@ const Evaluation: React.FC =
           ""
       );
 
+    const matiereParam =
+      params.get("matiere") || "";
+
+    // La matière doit être transmise explicitement.
+    // Ne jamais déduire une matière depuis un domaine ou un apprentissage.
     const matiere =
       routeState?.matiereActuelle ||
       routeState?.matiere ||
       routeState?.resultats?.matiere ||
       matiereRoute ||
-      "maths";
+      matiereParam;
 
     const serie =
       routeState?.serieActuelle ||
@@ -584,9 +593,12 @@ useExitNotifier({
     ======================================================== */
 
     useEffect(() => {
-      if (!niveau || !matiere) {
+      if (!matiere) {
         navigate("/", {
           replace: true,
+          state: {
+            message: "Veuillez choisir une matière avant d'accéder à l'évaluation."
+          }
         });
       }
     }, [
@@ -656,6 +668,8 @@ useExitNotifier({
       let cancelled = false;
 
       if (!niveau || !matiere) {
+        setOrderedVideos([]);
+        setLoading(false);
         return;
       }
 
