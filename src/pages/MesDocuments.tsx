@@ -1,7 +1,6 @@
 
 import React, { useEffect, useState } from "react";
 import { setDocumentScreenSecurity } from "../utils/screenSecurity";
-import { isMobileOrTabletDevice } from "../utils/deviceAccess";
 import { useNavigate } from "react-router-dom";
 import PdfJsViewer from "../components/PdfJsViewer";
 import {
@@ -195,20 +194,13 @@ const MesDocuments: React.FC = () => {
   }, []);
 
   /**
-   * Récupère le PDF original et l'affiche dans la page actuelle.
+   * Récupère le PDF personnalisé et l'affiche dans la page actuelle.
    * Le backend reste responsable du contrôle des autorisations.
    */
   const handleReadDocument = async (
     documentId: number | string | undefined
   ) => {
     setReadingError("");
-
-    if (!isMobileOrTabletDevice()) {
-      setReadingError(
-        "La lecture de ce document est réservée aux téléphones et aux tablettes."
-      );
-      return;
-    }
 
     if (
       documentId === undefined ||
@@ -223,7 +215,7 @@ const MesDocuments: React.FC = () => {
 
     try {
       const response = await fetch(
-        `${API_URL}/api/document-versions/${encodeURIComponent(String(documentId))}/original`,
+        `${API_URL}/api/secure-documents/${encodeURIComponent(String(documentId))}`,
         {
           method: "GET",
           headers: {

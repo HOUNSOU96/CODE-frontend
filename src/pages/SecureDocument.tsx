@@ -4,7 +4,6 @@ import React, {
   useState,
 } from "react";
 import { setDocumentScreenSecurity } from "../utils/screenSecurity";
-import { isMobileOrTabletDevice } from "../utils/deviceAccess";
 import {
   useNavigate,
 
@@ -103,14 +102,6 @@ const SecureDocument: React.FC =
       const loadDocument =
         async () => {
           try {
-            if (!isMobileOrTabletDevice()) {
-              setError(
-                "La lecture de ce document est réservée aux téléphones et aux tablettes."
-              );
-              setLoading(false);
-              return;
-            }
-
             setLoading(true);
             setError("");
 

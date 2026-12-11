@@ -1680,6 +1680,66 @@ const handleActivation =
         "=========================================================="
       );
 
+      // Téléchargement du PDF personnalisé après confirmation.
+      // L'échec du téléchargement ne remet pas en cause l'activation.
+      try {
+        const activationId = data?.activation_id;
+        if (!activationId) {
+          throw new Error("Identifiant du document activé manquant.");
+        }
+
+        const pdfResponse = await fetch(
+          `${API_URL}/api/secure-documents/${encodeURIComponent(String(activationId))}`,
+          {
+            method: "GET",
+            headers: {
+              "X-Device-ID": deviceId,
+              Accept: "application/pdf",
+            },
+            cache: "no-store",
+          }
+        );
+
+        if (!pdfResponse.ok) {
+          throw new Error(
+            `Téléchargement impossible (HTTP ${pdfResponse.status}).`
+          );
+        }
+
+        const pdfBlob = await pdfResponse.blob();
+        if (pdfBlob.size < 5) {
+          throw new Error("Le PDF reçu est vide ou incomplet.");
+        }
+
+        const signature = String.fromCharCode(
+          ...new Uint8Array(await pdfBlob.slice(0, 5).arrayBuffer())
+        );
+        if (signature !== "%PDF-") {
+          throw new Error("Le fichier reçu n'est pas un PDF valide.");
+        }
+
+        const pdfUrl = URL.createObjectURL(
+          new Blob([pdfBlob], { type: "application/pdf" })
+        );
+        const link = document.createElement("a");
+        link.href = pdfUrl;
+        link.download = data?.document?.name
+          ? `${String(data.document.name).replace(/[^a-zA-Z0-9_-]/g, "_")}-personnalise.pdf`
+          : "document-CODE-personnalise.pdf";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+      } catch (downloadError) {
+        console.error(
+          "Activation réussie, mais téléchargement du PDF impossible :",
+          downloadError
+        );
+        setError(
+          "Votre document est activé. Le téléchargement automatique a échoué ; retrouvez-le dans « Mes documents »."
+        );
+      }
+
       setDownloaded(true);
 
       console.log(
