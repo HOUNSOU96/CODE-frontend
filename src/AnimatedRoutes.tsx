@@ -2,6 +2,7 @@
 // 📁 src/AnimatedRoutes.tsx
 
 import React from "react";
+import Boutique from "./pages/Boutique/Boutique";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 
@@ -2510,6 +2511,21 @@ const AnimatedRoutes: React.FC = () => {
         {/* ==================================================
             LISTE DES INSCRITS
             ================================================== */}
+
+        {/* ==================================================
+            BOUTIQUE CODE
+            ================================================== */}
+
+        <Route
+          path="/boutique"
+          element={
+            <RequireAuth>
+              <Layout>
+                <Boutique />
+              </Layout>
+            </RequireAuth>
+          }
+        />
 
         <Route
           path="/liste-inscrits"

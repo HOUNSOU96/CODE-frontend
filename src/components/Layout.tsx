@@ -33,6 +33,7 @@ import {
   CheckCircle2,
   Clock3,
   BookOpen,
+  ShoppingBag,
   Menu,
   ChevronRight,
 } from "lucide-react";
@@ -2367,6 +2368,40 @@ const Layout: React.FC<LayoutProps> = ({
                         text-slate-400
                       "
                     />
+                  </button>
+
+                  {/* =============================================
+                      BOUTIQUE CODE
+                      ============================================= */}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate("/boutique");
+                    }}
+                    className="
+                      flex w-full items-center gap-3 rounded-xl
+                      border border-emerald-200 bg-emerald-50
+                      px-4 py-3.5 text-left transition
+                      hover:bg-emerald-100
+                      dark:border-emerald-900/50
+                      dark:bg-emerald-950/40
+                      dark:hover:bg-emerald-900/50
+                    "
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm">
+                      <ShoppingBag size={21} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900 dark:text-white">
+                        Boutique CODE
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                        Métiers, entreprises, produits et portefeuille
+                      </span>
+                    </span>
+                    <ChevronRight size={19} className="shrink-0 text-slate-400" />
                   </button>
 
                   {/* =============================================

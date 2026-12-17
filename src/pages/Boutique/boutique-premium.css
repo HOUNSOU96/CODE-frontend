@@ -1,0 +1,471 @@
+/* =========================================================
+   BOUTIQUE CODE — PREMIUM GOLD
+   Styles strictement isolés de la page Boutique.
+   ========================================================= */
+
+.boutique-premium {
+  --bp-emerald: #075b46;
+  --bp-emerald-dark: #043c32;
+  --bp-emerald-soft: #e8f3ed;
+  --bp-gold: #c9a45c;
+  --bp-gold-light: #f2dfad;
+  --bp-ink: #17251f;
+  --bp-muted: #718078;
+  --bp-paper: #fffefa;
+  --bp-line: rgba(184, 157, 99, .23);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(201,164,92,.13), transparent 30rem),
+    radial-gradient(ellipse at 95% 18%, rgba(7,91,70,.09), transparent 34rem),
+    linear-gradient(145deg, #f7f8f4 0%, #f3f4ef 48%, #faf8f1 100%);
+  color: var(--bp-ink);
+}
+
+.boutique-premium::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: .24;
+  background-image: radial-gradient(rgba(143,117,64,.24) .65px, transparent .65px);
+  background-size: 19px 19px;
+}
+
+.boutique-premium > div {
+  position: relative;
+  z-index: 1;
+  max-width: 1320px;
+}
+
+/* En-tête principal */
+.boutique-premium > div > header {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(242,223,173,.34);
+  border-radius: 30px;
+  padding: clamp(1.5rem, 4vw, 3.25rem);
+  background:
+    radial-gradient(circle at 85% 15%, rgba(242,223,173,.19), transparent 17rem),
+    linear-gradient(118deg, #062f29 0%, #075b46 54%, #123f35 100%);
+  box-shadow: 0 22px 55px rgba(4,60,50,.19), inset 0 1px rgba(255,255,255,.14);
+}
+
+.boutique-premium > div > header::after {
+  content: "";
+  position: absolute;
+  width: 290px;
+  height: 290px;
+  right: -95px;
+  bottom: -190px;
+  border: 1px solid rgba(242,223,173,.32);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgba(242,223,173,.035),
+              0 0 0 48px rgba(242,223,173,.025);
+  pointer-events: none;
+}
+
+.boutique-premium > div > header h1 {
+  letter-spacing: -.045em;
+  text-shadow: 0 3px 18px rgba(0,0,0,.18);
+}
+
+.boutique-premium > div > header span {
+  color: var(--bp-gold-light);
+}
+
+.boutique-premium > div > header button {
+  border: 1px solid rgba(242,223,173,.42);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(255,255,255,.19), rgba(255,255,255,.07));
+  box-shadow: 0 8px 24px rgba(0,0,0,.13);
+  backdrop-filter: blur(12px);
+  transition: transform .2s ease, background .2s ease;
+}
+
+.boutique-premium > div > header button:hover {
+  transform: translateY(-2px);
+  background: rgba(201,164,92,.25);
+}
+
+/* Navigation */
+.boutique-premium > div > nav {
+  position: sticky;
+  top: 10px;
+  z-index: 20;
+  padding: 9px;
+  border: 1px solid rgba(201,164,92,.23);
+  border-radius: 20px;
+  background: rgba(255,254,250,.88);
+  box-shadow: 0 10px 30px rgba(25,44,35,.08);
+  backdrop-filter: blur(16px);
+  scrollbar-width: thin;
+}
+
+.boutique-premium > div > nav button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  transition: all .2s ease;
+}
+
+.boutique-premium > div > nav button:hover {
+  border-color: var(--bp-line);
+  color: var(--bp-emerald);
+  background: var(--bp-emerald-soft);
+}
+
+.boutique-premium > div > nav button[class*="bg-emerald-700"] {
+  border-color: rgba(242,223,173,.45);
+  background: linear-gradient(120deg, #064737, #0b6a50);
+  color: #fff;
+  box-shadow: 0 5px 16px rgba(7,91,70,.22), inset 0 1px rgba(255,255,255,.13);
+}
+
+/* Surfaces et cartes */
+.boutique-premium section > div,
+.boutique-premium section > article,
+.boutique-premium section > form,
+.boutique-premium section article {
+  border-color: var(--bp-line);
+}
+
+.boutique-premium section .bg-white,
+.boutique-premium section [class*="bg-white/"] {
+  background-color: var(--bp-paper);
+}
+
+.boutique-premium section .rounded-2xl.bg-white,
+.boutique-premium section article.rounded-2xl,
+.boutique-premium section form.rounded-2xl,
+.boutique-premium section > div.rounded-2xl {
+  border: 1px solid var(--bp-line);
+  border-radius: 22px;
+  box-shadow: 0 9px 28px rgba(30,48,38,.055);
+  transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+}
+
+.boutique-premium section article.rounded-2xl:hover {
+  border-color: rgba(201,164,92,.52);
+  box-shadow: 0 16px 34px rgba(30,48,38,.10);
+}
+
+.boutique-premium section h2,
+.boutique-premium section h3,
+.boutique-premium section h4 {
+  letter-spacing: -.025em;
+  color: #173d30;
+}
+
+.boutique-premium section p.text-slate-500,
+.boutique-premium section span.text-slate-500 {
+  color: var(--bp-muted);
+}
+
+/* Cartes statistiques */
+.boutique-premium section .grid > div.rounded-2xl.bg-white {
+  position: relative;
+  overflow: hidden;
+}
+
+.boutique-premium section .grid > div.rounded-2xl.bg-white::after {
+  content: "";
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  top: -38px;
+  right: -30px;
+  border: 1px solid rgba(201,164,92,.35);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.boutique-premium section .text-3xl.font-black,
+.boutique-premium section .text-4xl.font-black {
+  color: var(--bp-emerald);
+}
+
+/* Boutons : finition émeraude et or */
+.boutique-premium section button[class*="bg-emerald-700"],
+.boutique-premium section button[class*="bg-emerald-800"],
+.boutique-premium section form button[class*="bg-emerald-700"] {
+  border: 1px solid rgba(201,164,92,.42);
+  border-radius: 13px;
+  background: linear-gradient(115deg, #07523f, #087052);
+  box-shadow: 0 5px 14px rgba(7,91,70,.15);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+
+.boutique-premium section button[class*="bg-emerald-700"]:hover,
+.boutique-premium section button[class*="bg-emerald-800"]:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(7,91,70,.22);
+}
+
+.boutique-premium section button:disabled {
+  cursor: not-allowed;
+  transform: none;
+  opacity: .55;
+}
+
+/* Filtres métiers */
+.boutique-premium section button.rounded-full {
+  border: 1px solid var(--bp-line);
+  background: #fffefa;
+  color: #52645a;
+  transition: all .2s ease;
+}
+
+.boutique-premium section button.rounded-full:hover {
+  border-color: var(--bp-gold);
+  color: var(--bp-emerald);
+}
+
+.boutique-premium section button.rounded-full[class*="bg-emerald-700"] {
+  background: linear-gradient(120deg, #07523f, #087052);
+  color: white;
+}
+
+/* Formulaires */
+.boutique-premium input:not([type="file"]),
+.boutique-premium textarea,
+.boutique-premium select {
+  min-height: 44px;
+  border: 1px solid #dce3da;
+  border-radius: 12px;
+  background-color: #fffefa;
+  color: #20372c;
+  box-shadow: inset 0 1px 2px rgba(20,40,28,.025);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.boutique-premium textarea {
+  min-height: 100px;
+}
+
+.boutique-premium input:focus,
+.boutique-premium textarea:focus,
+.boutique-premium select:focus {
+  border-color: var(--bp-gold) !important;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(201,164,92,.16) !important;
+}
+
+.boutique-premium label {
+  color: #42564b;
+}
+
+.boutique-premium input::placeholder,
+.boutique-premium textarea::placeholder {
+  color: #9aa69e;
+}
+
+/* Images et vitrines */
+.boutique-premium section img {
+  background: #f0f2ec;
+}
+
+.boutique-premium section button.overflow-hidden.rounded-2xl {
+  border: 1px solid var(--bp-line);
+  border-radius: 22px;
+  box-shadow: 0 9px 26px rgba(30,48,38,.07);
+  transition: transform .24s ease, box-shadow .24s ease, border-color .24s ease;
+}
+
+.boutique-premium section button.overflow-hidden.rounded-2xl:hover {
+  border-color: rgba(201,164,92,.7);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 35px rgba(30,48,38,.13);
+}
+
+.boutique-premium section button.overflow-hidden.rounded-2xl > div:first-child {
+  position: relative;
+  background: linear-gradient(135deg, #e7efe7, #f3e9d3);
+}
+
+.boutique-premium section button.overflow-hidden.rounded-2xl > div:first-child::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(201,164,92,.28);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+/* Cartes bancaires CODE */
+.boutique-premium [style*="perspective"] {
+  filter: drop-shadow(0 15px 20px rgba(8,35,27,.16));
+}
+
+.boutique-premium [style*="perspective"] > div > div {
+  border-radius: 17px;
+}
+
+.boutique-premium [style*="perspective"] img {
+  border-radius: 17px;
+}
+
+.boutique-premium [style*="perspective"] + button {
+  border-color: rgba(201,164,92,.42);
+  background: linear-gradient(120deg, #fffefa, #f3f0e5);
+  color: var(--bp-emerald);
+}
+
+/* Portefeuille */
+.boutique-premium section .bg-gradient-to-br.from-slate-900 {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(242,223,173,.35);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 90% 15%, rgba(201,164,92,.22), transparent 13rem),
+    linear-gradient(135deg, #092e29, #075b46 68%, #173e32);
+  box-shadow: 0 18px 38px rgba(4,60,50,.18);
+}
+
+.boutique-premium section .bg-gradient-to-br.from-slate-900 p.text-4xl {
+  color: #f4dfaa;
+}
+
+/* Administration */
+.boutique-premium section .bg-gradient-to-r.from-slate-900 {
+  border: 1px solid rgba(242,223,173,.35);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(201,164,92,.18), transparent 15rem),
+    linear-gradient(120deg, #101f1b, #07513e);
+  box-shadow: 0 16px 38px rgba(4,40,31,.18);
+}
+
+.boutique-premium section article.rounded-xl {
+  border-radius: 16px;
+  background: rgba(250,251,247,.75);
+}
+
+.boutique-premium section article button[class*="bg-red-600"] {
+  border-radius: 12px;
+}
+
+/* Alertes */
+.boutique-premium > div > div[class*="bg-emerald-100"] {
+  border: 1px solid rgba(7,91,70,.15);
+  border-left: 4px solid #16805c;
+  border-radius: 13px;
+}
+
+.boutique-premium > div > div[class*="bg-red-100"] {
+  border: 1px solid rgba(185,60,60,.16);
+  border-left: 4px solid #c34e4e;
+  border-radius: 13px;
+}
+
+/* Pied de page */
+.boutique-premium footer {
+  border-color: var(--bp-line);
+  color: #829087;
+}
+
+/* Mode sombre : surfaces adaptées, sans modifier le reste de CODE. */
+.dark .boutique-premium {
+  --bp-paper: #14231e;
+  --bp-line: rgba(201,164,92,.20);
+  --bp-muted: #a4b3a9;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(201,164,92,.08), transparent 30rem),
+    linear-gradient(145deg, #0d1714, #101d18 55%, #121b17);
+  color: #e8eee8;
+}
+
+.dark .boutique-premium section h2,
+.dark .boutique-premium section h3,
+.dark .boutique-premium section h4 {
+  color: #e7d6a9;
+}
+
+.dark .boutique-premium section .bg-white,
+.dark .boutique-premium section [class*="bg-white/"] {
+  background-color: #14231e;
+}
+
+.dark .boutique-premium section .rounded-2xl.bg-white,
+.dark .boutique-premium section article.rounded-2xl,
+.dark .boutique-premium section form.rounded-2xl,
+.dark .boutique-premium section > div.rounded-2xl {
+  border-color: rgba(201,164,92,.19);
+  box-shadow: 0 10px 28px rgba(0,0,0,.16);
+}
+
+.dark .boutique-premium > div > nav {
+  border-color: rgba(201,164,92,.2);
+  background: rgba(17,32,26,.91);
+}
+
+.dark .boutique-premium > div > nav button:not([class*="bg-emerald-700"]) {
+  color: #d0dbd2;
+  background: #172820;
+}
+
+.dark .boutique-premium section button.rounded-full {
+  color: #d0dbd2;
+  background: #172820;
+}
+
+.dark .boutique-premium input:not([type="file"]),
+.dark .boutique-premium textarea,
+.dark .boutique-premium select {
+  border-color: #34483d;
+  background-color: #101d18;
+  color: #e8eee8;
+}
+
+.dark .boutique-premium label {
+  color: #d1dcd3;
+}
+
+.dark .boutique-premium section article.rounded-xl {
+  background: rgba(20,35,30,.8);
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .boutique-premium {
+    padding-top: 1rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .boutique-premium > div > header {
+    border-radius: 22px;
+  }
+
+  .boutique-premium > div > nav {
+    top: 5px;
+    border-radius: 16px;
+  }
+
+  .boutique-premium > div > nav button {
+    min-height: 40px;
+    padding: .65rem .85rem;
+    font-size: .78rem;
+  }
+
+  .boutique-premium section .grid {
+    min-width: 0;
+  }
+
+  .boutique-premium [style*="perspective"] {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boutique-premium *,
+  .boutique-premium *::before,
+  .boutique-premium *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
