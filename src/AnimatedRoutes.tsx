@@ -3,6 +3,7 @@
 
 import React from "react";
 import Boutique from "./pages/Boutique/Boutique";
+import MaCartePersonnelle from "./pages/Boutique/MaCartePersonnelle";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 
@@ -2515,6 +2516,17 @@ const AnimatedRoutes: React.FC = () => {
         {/* ==================================================
             BOUTIQUE CODE
             ================================================== */}
+
+        <Route
+          path="/ma-carte-personnelle"
+          element={
+            <RequireAuth>
+              <Layout>
+                <MaCartePersonnelle />
+              </Layout>
+            </RequireAuth>
+          }
+        />
 
         <Route
           path="/boutique"

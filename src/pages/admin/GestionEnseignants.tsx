@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import api from "../../utils/axios";
-import { CATALOGUE_MATIERES } from "../../data/catalogueMatieres";
+import { listerMatieres } from "../../services/matieresService";
 
 // ============================================================
 // TYPES
@@ -38,13 +38,6 @@ type Teacher = {
 };
 
 // ============================================================
-// MATIÈRES DISPONIBLES
-// ============================================================
-
-// Les anciennes matières attribuées restent visibles.
-const SUBJECTS_CATALOGUE = CATALOGUE_MATIERES.map((m) => m.label);
-
-// ============================================================
 // COMPOSANT
 // ============================================================
 
@@ -52,9 +45,12 @@ const GestionEnseignants: React.FC = () => {
   const navigate = useNavigate();
 
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [subjectsCatalogue, setSubjectsCatalogue] = useState<string[]>([]);
 
+  // Les anciennes matières attribuées restent visibles,
+  // même si elles ne figurent plus dans le catalogue backend.
   const subjectsDisponibles = Array.from(new Set([
-    ...SUBJECTS_CATALOGUE,
+    ...subjectsCatalogue,
     ...teachers.flatMap((teacher) => teacher.subjects || [])
   ])).sort((a, b) => a.localeCompare(b, "fr"));
 
@@ -65,6 +61,41 @@ const GestionEnseignants: React.FC = () => {
   const [saving, setSaving] = useState<number | null>(null);
 
   const [error, setError] = useState<string | null>(null);
+
+  // ==========================================================
+  // CHARGER LES MATIÈRES DEPUIS LE BACKEND
+  // ==========================================================
+
+  useEffect(() => {
+    let actif = true;
+
+    const chargerCatalogue = async () => {
+      try {
+        const matieres = await listerMatieres();
+
+        if (actif) {
+          setSubjectsCatalogue(
+            matieres
+              .filter((matiere) => matiere.active)
+              .map((matiere) => matiere.label)
+              .filter(Boolean)
+          );
+        }
+      } catch (err) {
+        console.error(
+          "[GestionEnseignants] Impossible de charger le catalogue :",
+          err
+        );
+        // Les matières déjà attribuées restent disponibles.
+      }
+    };
+
+    chargerCatalogue();
+
+    return () => {
+      actif = false;
+    };
+  }, []);
 
   // ==========================================================
   // CHARGER LES ENSEIGNANTS

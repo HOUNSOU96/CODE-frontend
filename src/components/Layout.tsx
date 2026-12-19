@@ -34,6 +34,7 @@ import {
   Clock3,
   BookOpen,
   ShoppingBag,
+  CreditCard,
   Menu,
   ChevronRight,
 } from "lucide-react";
@@ -357,6 +358,7 @@ const Layout: React.FC<LayoutProps> = ({
   const {
     user,
     logout,
+    setUser,
   } = useAuth();
 
   // ============================================================
@@ -2371,6 +2373,40 @@ const Layout: React.FC<LayoutProps> = ({
                   </button>
 
                   {/* =============================================
+                      CARTE PERSONNELLE CODE
+                      ============================================= */}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate("/ma-carte-personnelle");
+                    }}
+                    className="
+                      flex w-full items-center gap-3 rounded-xl
+                      border border-amber-200 bg-amber-50
+                      px-4 py-3.5 text-left transition
+                      hover:bg-amber-100
+                      dark:border-amber-900/50
+                      dark:bg-amber-950/30
+                      dark:hover:bg-amber-900/40
+                    "
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+                      <CreditCard size={21} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900 dark:text-white">
+                        Créer ma carte personnelle
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                        Demander et suivre ma carte CODE
+                      </span>
+                    </span>
+                    <ChevronRight size={19} className="shrink-0 text-slate-400" />
+                  </button>
+
+                  {/* =============================================
                       BOUTIQUE CODE
                       ============================================= */}
 
@@ -3122,7 +3158,73 @@ const Layout: React.FC<LayoutProps> = ({
                     Compte
                   </p>
 
-                  <button
+                  
+                  {/* DEVISE D'AFFICHAGE CODE */}
+                  <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
+                    <label
+                      htmlFor="code-preferred-currency"
+                      className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-100"
+                    >
+                      Devise d'affichage
+                    </label>
+
+                    <select
+                      id="code-preferred-currency"
+                      value={user?.preferred_currency || "XOF"}
+                      disabled={!user}
+                      onChange={async (event) => {
+                        const currency = event.target.value;
+
+                        try {
+                          const response = await api.put(
+                            "/api/auth/me/currency",
+                            { currency }
+                          );
+
+                          const updatedUser = {
+                            ...user!,
+                            preferred_currency:
+                              response.data.preferred_currency || currency,
+                          };
+
+                          setUser(updatedUser);
+                          localStorage.setItem(
+                            "user",
+                            JSON.stringify(updatedUser)
+                          );
+                        } catch (error) {
+                          console.error("Erreur changement devise :", error);
+                          alert("Impossible de modifier la devise.");
+                        }
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <option value="XOF">XOF — Franc CFA BCEAO</option>
+                      <option value="XAF">XAF — Franc CFA BEAC</option>
+                      <option value="USD">USD — Dollar américain</option>
+                      <option value="EUR">EUR — Euro</option>
+                      <option value="GBP">GBP — Livre sterling</option>
+                      <option value="CAD">CAD — Dollar canadien</option>
+                      <option value="CHF">CHF — Franc suisse</option>
+                      <option value="CNY">CNY — Yuan chinois</option>
+                      <option value="JPY">JPY — Yen japonais</option>
+                      <option value="NGN">NGN — Naira nigérian</option>
+                      <option value="GHS">GHS — Cedi ghanéen</option>
+                      <option value="MAD">MAD — Dirham marocain</option>
+                      <option value="ZAR">ZAR — Rand sud-africain</option>
+                      <option value="KES">KES — Shilling kényan</option>
+                      <option value="AED">AED — Dirham des Émirats</option>
+                      <option value="INR">INR — Roupie indienne</option>
+                      <option value="BRL">BRL — Réal brésilien</option>
+                      <option value="AUD">AUD — Dollar australien</option>
+                    </select>
+
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                      Les montants seront affichés dans ta devise préférée.
+                    </p>
+                  </div>
+
+<button
                     type="button"
                     onClick={
                       handleLogout

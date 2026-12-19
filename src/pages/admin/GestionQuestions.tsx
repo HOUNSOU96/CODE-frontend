@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/utils/axios";
-import { CATALOGUE_MATIERES } from "@/data/catalogueMatieres";
+import { listerMatieres } from "@/services/matieresService";
 
 type Filtres = { matieres: string[]; niveaux: string[]; series: string[] };
 type Source = "banque" | "remediations";
@@ -34,8 +34,11 @@ const GestionQuestions: React.FC = () => {
   );
 
   const [filtres, setFiltres] = useState<Filtres>({ matieres: [], niveaux: [], series: [] });
+  const [subjectsCatalogue, setSubjectsCatalogue] = useState<string[]>([]);
+  // Toutes les matières actives du catalogue backend,
+  // complétées par celles déjà présentes dans les données.
   const matieresDisponibles = Array.from(new Set([
-    ...CATALOGUE_MATIERES.map((m) => m.label),
+    ...subjectsCatalogue,
     ...(filtres.matieres || [])
   ])).sort((a, b) => a.localeCompare(b, "fr"));
 
@@ -53,6 +56,40 @@ const GestionQuestions: React.FC = () => {
   const [formulaire, setFormulaire] = useState<any>({});
   const [fichierImage, setFichierImage] = useState<File | null>(null);
   const [enregistrement, setEnregistrement] = useState(false);
+
+  // ============================================================
+  // CHARGER LES MATIÈRES DEPUIS LE BACKEND
+  // ============================================================
+
+  useEffect(() => {
+    let actif = true;
+
+    const chargerCatalogue = async () => {
+      try {
+        const matieres = await listerMatieres();
+
+        if (actif) {
+          setSubjectsCatalogue(
+            matieres
+              .filter((matiere) => matiere.active)
+              .map((matiere) => matiere.label)
+              .filter(Boolean)
+          );
+        }
+      } catch (e) {
+        console.error(
+          "[GestionQuestions] Impossible de charger le catalogue :",
+          e
+        );
+      }
+    };
+
+    chargerCatalogue();
+
+    return () => {
+      actif = false;
+    };
+  }, []);
 
   const chargerFiltres = useCallback(async () => {
     const { data } = await api.get("/api/gestion-questions/filtres");
@@ -248,7 +285,7 @@ const GestionQuestions: React.FC = () => {
       <section className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm md:grid-cols-4">
         <label className="text-sm font-medium">Matière
           <select value={matiere} onChange={(e) => setMatiere(e.target.value)} className={champ}>
-            {filtres.matieres.map((m) => <option key={m} value={m}>{m}</option>)}
+            {matieresDisponibles.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </label>
         <label className="text-sm font-medium">Classe

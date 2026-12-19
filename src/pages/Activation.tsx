@@ -1721,12 +1721,12 @@ const handleActivation =
         const pdfUrl = URL.createObjectURL(
           new Blob([pdfBlob], { type: "application/pdf" })
         );
-        const link = document.createElement("a");
+        const link = window.document.createElement("a");
         link.href = pdfUrl;
         link.download = data?.document?.name
           ? `${String(data.document.name).replace(/[^a-zA-Z0-9_-]/g, "_")}-personnalise.pdf`
           : "document-CODE-personnalise.pdf";
-        document.body.appendChild(link);
+        window.document.body.appendChild(link);
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);

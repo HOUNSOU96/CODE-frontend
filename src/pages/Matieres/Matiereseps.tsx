@@ -1,39 +1,158 @@
-// 📁 Matiere.tsx (EPS Harmonisé)
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "../../hooks/useAuth";
 
-// Icônes existantes
-import { GiSoccerBall, GiBasketballBasket, GiVolleyballBall, GiMountainClimbing, GiRunningShoe, GiJumpingRope, GiBodyBalance } from "react-icons/gi";
+import {
+  GiSoccerBall,
+  GiBasketballBasket,
+  GiVolleyballBall,
+  GiMountainClimbing,
+  GiRunningShoe,
+  GiJumpingRope,
+  GiBodyBalance,
+} from "react-icons/gi";
+
+import {
+  listerActivites,
+  type ElementCatalogue,
+} from "@/services/matieresService";
+
+// Présentation visuelle conservée dans le frontend.
+// Les identifiants correspondent au catalogue backend,
+// sauf routeId qui préserve certaines anciennes routes.
+const presentationEPS: Record<
+  string,
+  {
+    icon: React.ElementType;
+    color: string;
+    label?: string;
+    routeId?: string;
+  }
+> = {
+  gymnastique: {
+    icon: GiBodyBalance,
+    color: "text-blue-600",
+  },
+  enchainement: {
+    icon: GiBodyBalance,
+    color: "text-red-600",
+    label: "Enchaînement",
+  },
+  grimper: {
+    icon: GiMountainClimbing,
+    color: "text-green-600",
+  },
+  sautenlongueur: {
+    icon: GiJumpingRope,
+    color: "text-purple-600",
+  },
+  sautenhauteur: {
+    icon: GiJumpingRope,
+    color: "text-pink-600",
+  },
+  triplesaut: {
+    icon: GiJumpingRope,
+    color: "text-yellow-600",
+  },
+  football: {
+    icon: GiSoccerBall,
+    color: "text-orange-600",
+  },
+  basketball: {
+    icon: GiBasketballBasket,
+    color: "text-indigo-600",
+  },
+  volleyball: {
+    icon: GiVolleyballBall,
+    color: "text-teal-600",
+    routeId: "voleyball",
+  },
+  course: {
+    icon: GiRunningShoe,
+    color: "text-red-400",
+  },
+  coursehaies: {
+    icon: GiRunningShoe,
+    color: "text-blue-400",
+  },
+  corde: {
+    icon: GiJumpingRope,
+    color: "text-yellow-400",
+  },
+};
 
 const Matiere: React.FC = () => {
   const { loading } = useAuth();
   const navigate = useNavigate();
 
-  const matieres = [
-    { name: "gymnastique", label: "Gymnastique", icon: GiBodyBalance, color: "text-blue-600" },
-    { name: "enchainement", label: "Enchaînement", icon: GiBodyBalance, color: "text-red-600" },
-    { name: "grimper", label: "Grimper", icon: GiMountainClimbing, color: "text-green-600" },
-    { name: "sautenlongueur", label: "Saut en longueur", icon: GiJumpingRope, color: "text-purple-600" },
-    { name: "sautenhauteur", label: "Saut en hauteur", icon: GiJumpingRope, color: "text-pink-600" },
-    { name: "triplesaut", label: "Triple saut", icon: GiJumpingRope, color: "text-yellow-600" },
-    { name: "football", label: "Football", icon: GiSoccerBall, color: "text-orange-600" },
-    { name: "basketball", label: "Basketball", icon: GiBasketballBasket, color: "text-indigo-600" },
-    { name: "voleyball", label: "Volleyball", icon: GiVolleyballBall, color: "text-teal-600" },
-    { name: "course", label: "Course", icon: GiRunningShoe, color: "text-red-400" },
-    { name: "coursehaies", label: "Course de haies", icon: GiRunningShoe, color: "text-blue-400" },
-    { name: "corde", label: "Saut à la corde", icon: GiJumpingRope, color: "text-yellow-400" },
-  ];
+  const [activites, setActivites] = useState<ElementCatalogue[]>([]);
+  const [chargementCatalogue, setChargementCatalogue] = useState(true);
+  const [erreurCatalogue, setErreurCatalogue] = useState("");
 
-  if (loading) return <div>Chargement...</div>;
+  useEffect(() => {
+    let actif = true;
+
+    const chargerActivites = async () => {
+      try {
+        setChargementCatalogue(true);
+        setErreurCatalogue("");
+
+        const donnees = await listerActivites("eps");
+
+        if (actif) {
+          setActivites(donnees);
+        }
+      } catch (error) {
+        console.error("Erreur de chargement du catalogue EPS :", error);
+
+        if (actif) {
+          setErreurCatalogue(
+            "Impossible de charger les activités. Vérifiez votre connexion et réessayez."
+          );
+        }
+      } finally {
+        if (actif) {
+          setChargementCatalogue(false);
+        }
+      }
+    };
+
+    chargerActivites();
+
+    return () => {
+      actif = false;
+    };
+  }, []);
+
+  if (loading || chargementCatalogue) {
+    return <div>Chargement...</div>;
+  }
 
   const cardStyle =
     "flex flex-col items-center justify-center gap-3 bg-white/90 dark:bg-gray-700 shadow-lg rounded-xl p-4 text-center hover:bg-blue-100 dark:hover:bg-blue-900 transition text-sm sm:text-base font-semibold text-gray-800 dark:text-white cursor-pointer";
 
   const handleChoice = (matiere: string) => {
-    navigate(`/home/home${matiere}`);
+    const presentation = presentationEPS[matiere];
+
+    if (!presentation) return;
+
+    navigate(`/home/home${presentation.routeId || matiere}`);
   };
+
+  if (erreurCatalogue) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-4 text-white">
+        <p className="text-center mb-6">{erreurCatalogue}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="px-6 py-3 bg-white/80 dark:bg-gray-600 hover:bg-white dark:hover:bg-gray-500 rounded-full text-sm text-gray-800 dark:text-white transition font-medium"
+        >
+          Réessayer
+        </button>
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -48,24 +167,31 @@ const Matiere: React.FC = () => {
       </h1>
 
       <div className="flex flex-wrap justify-center gap-6 max-w-5xl">
-        {matieres.map((m) => {
-          const Icon = m.icon;
+        {activites.map((m) => {
+          const presentation = presentationEPS[m.id];
+
+          // Une activité sans présentation visuelle n'est pas
+          // affichée avant que son apparence soit définie.
+          if (!presentation) return null;
+
+          const Icon = presentation.icon;
+
           return (
-            <div key={m.name} className="w-36 h-36 perspective">
+            <div key={m.id} className="w-36 h-36 perspective">
               <motion.div
                 className="card-3d w-full h-full rounded-xl"
                 animate={{ rotateY: [0, 360] }}
                 transition={{
-                  duration: 6,          // la rotation dure 6 secondes
-                  repeat: Infinity,     // tourne en boucle
-                  repeatDelay: 10,       // attend 8 secondes avant de relancer
+                  duration: 6,
+                  repeat: Infinity,
+                  repeatDelay: 10,
                   ease: "easeInOut",
                 }}
-                onClick={() => handleChoice(m.name)}
+                onClick={() => handleChoice(m.id)}
               >
                 <div className={`${cardStyle} card-face`}>
-                  <Icon className={`text-5xl mb-2 ${m.color}`} />
-                  {m.label}
+                  <Icon className={`text-5xl mb-2 ${presentation.color}`} />
+                  {presentation.label || m.label}
                 </div>
 
                 <div

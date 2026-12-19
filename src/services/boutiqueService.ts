@@ -3,7 +3,11 @@ import api from "@/utils/axios";
 const BASE = "/api/boutique";
 
 export const boutiqueApi = {
-  wallet: () => api.get(`${BASE}/wallet`),
+  walletStatus: () => api.get(`${BASE}/wallet/status`),
+  setWalletPin: (pin: string, confirmation: string) =>
+    api.post(`${BASE}/wallet/set-pin`, { pin, confirmation }),
+  consultWallet: (pin: string) =>
+    api.post(`${BASE}/wallet/consult`, { pin }),
   personalCard: () => api.get(`${BASE}/personal-card`),
   requestPersonalCard: () => api.post(`${BASE}/personal-card/request`),
   transactions: () => api.get(`${BASE}/transactions`),
@@ -21,7 +25,7 @@ export const boutiqueApi = {
   business: (slug: string) =>
     api.get(`${BASE}/businesses/slug/${encodeURIComponent(slug)}`),
   myBusinesses: () => api.get(`${BASE}/businesses/mine`),
-  createBusiness: (data: Record<string, unknown>) =>
+  createBusiness: (data: FormData) =>
     api.post(`${BASE}/businesses`, data),
   requestBusinessCard: (id: number) =>
     api.post(`${BASE}/businesses/${id}/card/request`),
@@ -77,6 +81,78 @@ export const boutiqueApi = {
   customerCards: () => api.get(`/api/boutique/customer-cards/mine`),
   requestCustomerCard: (businessId: number) =>
     api.post(`/api/boutique/customer-cards/request/${businessId}`),
+
+  // Mise en relation payante : indépendante de la carte personnelle/client.
+  connectionPrice: () =>
+    api.get(`${BASE}/mise-en-relation/tarif`),
+  requestContact: (businessId: number, payer: "client" | "business") =>
+    api.post(`${BASE}/mise-en-relation/entreprise/${businessId}/demander`, { payer }),
+  myContactRequests: () =>
+    api.get(`${BASE}/mise-en-relation/mes-demandes`),
+  businessContactRequests: (businessId: number) =>
+    api.get(`${BASE}/mise-en-relation/entreprise/${businessId}/demandes`),
+  decideContactRequest: (requestId: number, decision: "approve" | "reject") =>
+    api.post(`${BASE}/mise-en-relation/demande/${requestId}/decision`, { decision }),
+  contactDetails: (requestId: number) =>
+    api.get(`${BASE}/mise-en-relation/demande/${requestId}/coordonnees`),
+  setBusinessFeeCoverage: (businessId: number, enabled: boolean) =>
+    api.put(`${BASE}/mise-en-relation/entreprise/${businessId}/prise-en-charge`, { enabled }),
+
+  // Musique d'ambiance des entreprises : catalogue, playlist et historique.
+  musicPrice: () =>
+    api.get(`${BASE}/musique/tarif`),
+  musicVideos: () =>
+    api.get(`${BASE}/musique/videos`),
+  musicPlaylist: (businessId: number) =>
+    api.get(`${BASE}/musique/entreprises/${businessId}/playlist`),
+  musicCurrentSelection: (businessId: number) =>
+    api.get(`${BASE}/musique/entreprises/${businessId}/selection`),
+  musicHistory: (businessId: number) =>
+    api.get(`${BASE}/musique/entreprises/${businessId}/historique`),
+
+  // Activation payante d'un titre pour une entreprise.
+  musicSelectVideo: (
+    businessId: number,
+    videoId: number,
+    idempotencyKey: string
+  ) =>
+    api.post(`${BASE}/musique/entreprises/${businessId}/selection`, {
+      video_id: videoId,
+      idempotency_key: idempotencyKey,
+    }),
+
+  // Administration du catalogue musical.
+  adminMusicVideos: () =>
+    api.get(`${BASE}/musique/admin/videos`),
+  adminCreateMusicVideo: (data: {
+    title: string;
+    description?: string;
+    youtube_video_id: string;
+    sort_order?: number;
+    is_active?: boolean;
+  }) =>
+    api.post(`${BASE}/musique/admin/videos`, data),
+  adminUpdateMusicVideo: (
+    videoId: number,
+    data: {
+      title: string;
+      description?: string;
+      youtube_video_id: string;
+      sort_order?: number;
+      is_active?: boolean;
+    }
+  ) =>
+    api.put(`${BASE}/musique/admin/videos/${videoId}`, data),
+  adminDeactivateMusicVideo: (videoId: number) =>
+    api.delete(`${BASE}/musique/admin/videos/${videoId}`),
+  adminSetMusicPrice: (amount: number) =>
+    api.put(`${BASE}/musique/admin/tarif`, { amount }),
+  adminDefaultMusic: () =>
+    api.get(`${BASE}/musique/admin/musique-gratuite`),
+  adminSetDefaultMusic: (videoId: number) =>
+    api.put(`${BASE}/musique/admin/musique-gratuite`, {
+      video_id: videoId,
+    }),
 };
 
 export default boutiqueApi;

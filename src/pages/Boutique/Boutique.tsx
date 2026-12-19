@@ -6,7 +6,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import boutiqueApi from "@/services/boutiqueService";
+import { useCurrency } from "@/services/currencyService";
 import "./boutique-premium.css";
+import MusicModule from "./MusicModule";
 
 type Profession = { profession: string; business_count: number };
 type Business = {
@@ -14,6 +16,7 @@ type Business = {
   profession: string; address?: string; city?: string; country?: string;
   telephone?: string; email?: string; logo_url?: string;
   status: string; is_active: boolean;
+  accept_connection_fees?: boolean;
 };
 type Product = {
   id: number; name: string; description: string;
@@ -33,8 +36,6 @@ type Card = {
   validated_at?: string;
 };
 
-const money = (value: unknown) =>
-  `${Number(value || 0).toLocaleString("fr-FR")} C̸`;
 
 const statusLabel: Record<string, string> = {
   pending: "En attente",
@@ -160,6 +161,7 @@ const VisualCard: React.FC<{
 
 const Boutique: React.FC = () => {
   const { user } = useAuth();
+  const { formatMoney } = useCurrency(user?.preferred_currency || "XOF");
   const isAdmin = user?.is_admin === true;
 
   const [tab, setTab] = useState("catalogue");
@@ -170,6 +172,12 @@ const Boutique: React.FC = () => {
   const [myBusinesses, setMyBusinesses] = useState<Business[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [walletPinStatus, setWalletPinStatus] = useState<any>(null);
+  const [walletPin, setWalletPin] = useState("");
+  const [walletPinConfirmation, setWalletPinConfirmation] = useState("");
+  const [walletUnlocked, setWalletUnlocked] = useState(false);
+  const [walletPinLoading, setWalletPinLoading] = useState(false);
+
   const [personalCards, setPersonalCards] = useState<Card[]>([]);
   const [customerCards, setCustomerCards] = useState<Card[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -193,6 +201,14 @@ const Boutique: React.FC = () => {
     name: "", description: "", proposed_price: "",
   });
   const [productImages, setProductImages] = useState<FileList | null>(null);
+  const [stampFile, setStampFile] = useState<File | null>(null);
+  const [stampInputKey, setStampInputKey] = useState(0);
+
+  // Mise en relation indépendante des cartes personnelles et clients.
+  const [connectionPrice, setConnectionPrice] = useState<string | null>(null);
+  const [contactRequests, setContactRequests] = useState<any[]>([]);
+  const [businessContactRequests, setBusinessContactRequests] = useState<any[]>([]);
+  const [contactDetails, setContactDetails] = useState<Record<number, any>>({});
 
   const notify = (text: string) => {
     setMessage(text);
@@ -219,20 +235,66 @@ const Boutique: React.FC = () => {
 
   const loadAccount = useCallback(async () => {
     const results = await Promise.allSettled([
-      boutiqueApi.wallet(),
+      boutiqueApi.walletStatus(),
       boutiqueApi.personalCard(),
       boutiqueApi.customerCards(),
-      boutiqueApi.transactions(),
       boutiqueApi.rechargeRequests(),
       boutiqueApi.myBusinesses(),
     ]);
-    if (results[0].status === "fulfilled") setWallet(results[0].value.data);
+
+    if (results[0].status === "fulfilled") {
+      setWalletPinStatus(results[0].value.data);
+    }
     if (results[1].status === "fulfilled") setPersonalCards(results[1].value.data || []);
     if (results[2].status === "fulfilled") setCustomerCards(results[2].value.data?.cards || []);
-    if (results[3].status === "fulfilled") setTransactions(results[3].value.data || []);
-    if (results[4].status === "fulfilled") setRecharges(results[4].value.data || []);
-    if (results[5].status === "fulfilled") setMyBusinesses(results[5].value.data || []);
+    if (results[3].status === "fulfilled") setRecharges(results[3].value.data || []);
+    if (results[4].status === "fulfilled") setMyBusinesses(results[4].value.data || []);
   }, []);
+
+  const lockWallet = () => {
+    setWalletUnlocked(false);
+    setWallet(null);
+    setTransactions([]);
+    setWalletPin("");
+    setWalletPinConfirmation("");
+  };
+
+  const handleWalletPinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!/^\d{6,8}$/.test(walletPin)) {
+      setError("Le PIN doit contenir entre 6 et 8 chiffres.");
+      return;
+    }
+
+    if (!walletPinStatus?.has_pin && walletPin !== walletPinConfirmation) {
+      setError("Les deux codes PIN ne correspondent pas.");
+      return;
+    }
+
+    setWalletPinLoading(true);
+    setError("");
+
+    try {
+      if (!walletPinStatus?.has_pin) {
+        await boutiqueApi.setWalletPin(walletPin, walletPinConfirmation);
+        setWalletPinStatus((current: any) => ({ ...current, has_pin: true }));
+      }
+
+      const response = await boutiqueApi.consultWallet(walletPin);
+      setWallet(response.data);
+      setTransactions(response.data.transactions || []);
+      setWalletUnlocked(true);
+      setWalletPin("");
+      setWalletPinConfirmation("");
+      notify("Portefeuille déverrouillé.");
+    } catch (err: any) {
+      fail(err);
+      setWalletPin("");
+    } finally {
+      setWalletPinLoading(false);
+    }
+  };
 
   const loadAdmin = useCallback(async () => {
     if (!isAdmin) return;
@@ -276,6 +338,12 @@ const Boutique: React.FC = () => {
       setAdminLoading(false);
     }
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (tab !== "wallet") {
+      lockWallet();
+    }
+  }, [tab]);
 
   useEffect(() => {
     if (tab === "admin" && isAdmin) {
@@ -434,6 +502,109 @@ const Boutique: React.FC = () => {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  const loadContactData = async (business: Business) => {
+    try {
+      const [priceResult, requestsResult] = await Promise.all([
+        boutiqueApi.connectionPrice(),
+        boutiqueApi.myContactRequests(),
+      ]);
+
+      setConnectionPrice(priceResult.data?.amount ?? null);
+
+      const mine = (requestsResult.data || []).filter(
+        (request: any) => request.business_id === business.id
+      );
+      setContactRequests(mine);
+
+      const paid = mine.filter((request: any) => request.status === "paid");
+      const detailsResults = await Promise.all(
+        paid.map(async (request: any) => {
+          try {
+            const response = await boutiqueApi.contactDetails(request.id);
+            return [request.id, response.data] as const;
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      const details: Record<number, any> = {};
+      detailsResults.forEach((entry) => {
+        if (entry) details[entry[0]] = entry[1];
+      });
+      setContactDetails(details);
+
+      const isMine = myBusinesses.some((item) => item.id === business.id);
+      if (isMine) {
+        const businessResult = await boutiqueApi.businessContactRequests(business.id);
+        setBusinessContactRequests(businessResult.data || []);
+      } else {
+        setBusinessContactRequests([]);
+      }
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const requestBusinessContact = async (payer: "client" | "business") => {
+    if (!selectedBusiness) return;
+    setLoading(true);
+    try {
+      const response = await boutiqueApi.requestContact(selectedBusiness.id, payer);
+      notify(response.data?.message || "Demande de mise en relation enregistrée.");
+      await loadContactData(selectedBusiness);
+      await loadAccount();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const decideBusinessContact = async (
+    requestId: number,
+    decision: "approve" | "reject"
+  ) => {
+    if (!selectedBusiness) return;
+    setLoading(true);
+    try {
+      const response = await boutiqueApi.decideContactRequest(requestId, decision);
+      notify(response.data?.message || "Décision enregistrée.");
+      await loadContactData(selectedBusiness);
+      await loadAccount();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateBusinessFeeCoverage = async (enabled: boolean) => {
+    if (!selectedBusiness) return;
+    setLoading(true);
+    try {
+      const response = await boutiqueApi.setBusinessFeeCoverage(
+        selectedBusiness.id,
+        enabled
+      );
+      setSelectedBusiness((previous) =>
+        previous ? { ...previous, accept_connection_fees: enabled } : previous
+      );
+      setMyBusinesses((previous) =>
+        previous.map((business) =>
+          business.id === selectedBusiness.id
+            ? { ...business, accept_connection_fees: enabled }
+            : business
+        )
+      );
+      notify(response.data?.message || "Préférence enregistrée.");
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const openBusiness = async (business: Business) => {
     setTab("catalogue");
     setSelectedBusiness(business);
@@ -444,6 +615,7 @@ const Boutique: React.FC = () => {
         ? await boutiqueApi.myProducts(business.id)
         : await boutiqueApi.products(business.id);
       setProducts(response.data || []);
+      await loadContactData(business);
     } catch (err) {
       fail(err);
     }
@@ -466,15 +638,37 @@ const Boutique: React.FC = () => {
 
   const submitBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!stampFile) {
+      setError("Le cachet officiel de l'entreprise est obligatoire.");
+      return;
+    }
+
+    if (stampFile.size > 5 * 1024 * 1024) {
+      setError("Le cachet ne doit pas dépasser 5 Mo.");
+      return;
+    }
+
+    const data = new FormData();
+
+    Object.entries(businessForm).forEach(([key, value]) => {
+      data.append(key, value);
+    });
+
+    data.append("stamp", stampFile);
+
     const success = await action(
-      () => boutiqueApi.createBusiness(businessForm),
+      () => boutiqueApi.createBusiness(data),
       "Demande d'inscription envoyée."
     );
+
     if (success) {
       setBusinessForm({
         name: "", profession: "", description: "", address: "",
         city: "", country: "Bénin", telephone: "", email: "",
       });
+      setStampFile(null);
+      setStampInputKey((value) => value + 1);
     }
   };
 
@@ -733,6 +927,8 @@ const Boutique: React.FC = () => {
           </section>
         )}
 
+        {tab === "admin" && isAdmin && <MusicModule isAdmin preferredCurrency={user?.preferred_currency || "XOF"} />}
+
         {tab === "catalogue" && !selectedBusiness && (
           <section>
             <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -849,6 +1045,188 @@ const Boutique: React.FC = () => {
               </div>
             </div>
 
+            {/* PARCOURS DE MISE EN RELATION CLIENT */}
+            {!ownedBusiness && (
+              <section className="mb-6 rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-black">Contacter cette entreprise</h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Les coordonnées sont accessibles après validation du paiement.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-3 py-2 text-sm font-bold text-emerald-800">
+                    Tarif : {connectionPrice !== null ? formatMoney(connectionPrice, "CODE") : "Chargement..."}
+                  </span>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button
+                    disabled={loading || connectionPrice === null}
+                    onClick={() => requestBusinessContact("client")}
+                    className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    Payer moi-même
+                  </button>
+
+                  {selectedBusiness.accept_connection_fees && (
+                    <button
+                      disabled={loading || connectionPrice === null}
+                      onClick={() => requestBusinessContact("business")}
+                      className="rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                    >
+                      Demander la prise en charge par l'entreprise
+                    </button>
+                  )}
+                </div>
+
+                {contactRequests.length > 0 && (
+                  <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+                    <h4 className="mb-3 font-bold">Mes demandes de contact</h4>
+                    <div className="space-y-3">
+                      {contactRequests.map((request: any) => {
+                        const details = contactDetails[request.id];
+                        return (
+                          <div key={request.id} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-semibold">
+                                {formatMoney(request.amount, "CODE")} — {request.payer === "client" ? "À ma charge" : "Prise en charge demandée"}
+                              </span>
+                              <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                                request.status === "paid" ? "bg-emerald-100 text-emerald-800" :
+                                request.status === "pending" ? "bg-amber-100 text-amber-800" :
+                                request.status === "rejected" ? "bg-red-100 text-red-800" :
+                                "bg-slate-200 text-slate-700"
+                              }`}>
+                                {statusLabel[request.status] || (
+                                  request.status === "expired" ? "Expirée" : request.status
+                                )}
+                              </span>
+                            </div>
+
+                            {request.status === "pending" && (
+                              <p className="mt-2 text-xs text-slate-500">
+                                {request.payer === "business"
+                                  ? "En attente de la décision de l'entreprise."
+                                  : "Demande en attente."}
+                                {request.expires_at && ` Expiration : ${new Date(request.expires_at).toLocaleString("fr-FR")}`}
+                              </p>
+                            )}
+
+                            {request.status === "paid" && details && (
+                              <div className="mt-3 space-y-1 text-sm">
+                                <p className="font-bold text-emerald-700">Coordonnées déverrouillées</p>
+                                {details.address && <p>Adresse : {details.address}</p>}
+                                {details.city && <p>Ville : {details.city}</p>}
+                                {details.telephone && <p>Téléphone : {details.telephone}</p>}
+                                {details.email && <p>E-mail : {details.email}</p>}
+                              </div>
+                            )}
+
+                            {request.status === "paid" && !details && (
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    const response = await boutiqueApi.contactDetails(request.id);
+                                    setContactDetails((previous) => ({
+                                      ...previous,
+                                      [request.id]: response.data,
+                                    }));
+                                  } catch (err) {
+                                    fail(err);
+                                  }
+                                }}
+                                className="mt-3 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
+                              >
+                                Afficher les coordonnées
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* PARAMÈTRES ET DEMANDES DE PRISE EN CHARGE DE L'ENTREPRISE */}
+            {ownedBusiness && (
+              <section className="mb-6 rounded-2xl border border-sky-200 bg-white p-5 shadow-sm dark:border-sky-900 dark:bg-slate-900">
+                <h3 className="text-lg font-black">Mise en relation avec les clients</h3>
+                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={selectedBusiness.accept_connection_fees === true}
+                    disabled={loading}
+                    onChange={(event) => updateBusinessFeeCoverage(event.target.checked)}
+                    className="mt-1 h-5 w-5 accent-emerald-700"
+                  />
+                  <span>
+                    <strong className="block text-sm">
+                      Accepter de prendre en charge les frais de mise en relation de mes clients
+                    </strong>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      Chaque demande nécessitera votre validation avant tout prélèvement sur le portefeuille de l'entreprise.
+                    </span>
+                  </span>
+                </label>
+
+                <div className="mt-5">
+                  <h4 className="mb-3 font-bold">Demandes de prise en charge reçues</h4>
+                  {businessContactRequests.length === 0 ? (
+                    <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">
+                      Aucune demande pour le moment.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {businessContactRequests.map((request: any) => (
+                        <div key={request.id} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="font-bold">{request.requester_name || "Client CODE"}</p>
+                              <p className="text-sm text-slate-500">
+                                Frais : {formatMoney(request.amount, "CODE")}
+                              </p>
+                            </div>
+                            <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                              request.status === "pending" ? "bg-amber-100 text-amber-800" :
+                              request.status === "paid" ? "bg-emerald-100 text-emerald-800" :
+                              request.status === "rejected" ? "bg-red-100 text-red-800" :
+                              "bg-slate-200 text-slate-700"
+                            }`}>
+                              {request.status === "expired" ? "Expirée" : statusLabel[request.status] || request.status}
+                            </span>
+                          </div>
+
+                          {request.status === "pending" && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button
+                                disabled={loading}
+                                onClick={() => decideBusinessContact(request.id, "approve")}
+                                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                              >
+                                Accepter et payer
+                              </button>
+                              <button
+                                disabled={loading}
+                                onClick={() => decideBusinessContact(request.id, "reject")}
+                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                              >
+                                Refuser
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {ownedBusiness && <MusicModule businessId={selectedBusiness.id} preferredCurrency={user?.preferred_currency || "XOF"} />}
+
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xl font-bold">Produits de l'entreprise</h3>
               {ownedBusiness && <span className="text-xs text-slate-500">Vous gérez cette entreprise</span>}
@@ -888,7 +1266,7 @@ const Boutique: React.FC = () => {
                     <div className="p-4">
                       <h4 className="font-bold">{p.name}</h4>
                       <p className="mt-1 text-sm text-slate-500">{p.description}</p>
-                      {(p.public_price || p.proposed_price) && <p className="mt-3 font-black text-emerald-700">{money(p.public_price ?? p.proposed_price)}</p>}
+                      {(p.public_price || p.proposed_price) && <p className="mt-3 font-black text-emerald-700">{formatMoney(p.public_price ?? p.proposed_price, p.currency || "FCFA")}</p>}
                     </div>
                   </article>
                 ))}
@@ -899,12 +1277,64 @@ const Boutique: React.FC = () => {
 
         {tab === "wallet" && (
           <section className="grid gap-5 lg:grid-cols-2">
-            <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-emerald-900 p-7 text-white shadow-lg">
-              <Wallet size={28} />
-              <p className="mt-5 text-sm text-emerald-100">Solde de votre portefeuille</p>
-              <p className="mt-2 text-4xl font-black">{money(wallet?.balance)}</p>
-              <p className="mt-3 text-xs text-emerald-100">Statut : {statusLabel[wallet?.status || ""] || wallet?.status || "Indisponible"}</p>
-            </div>
+            {walletUnlocked ? (
+              <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-emerald-900 p-7 text-white shadow-lg">
+                <div className="flex items-center justify-between">
+                  <Wallet size={28} />
+                  <button type="button" onClick={lockWallet}
+                    className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/20">
+                    Verrouiller
+                  </button>
+                </div>
+                <p className="mt-5 text-sm text-emerald-100">Solde de votre portefeuille</p>
+                <p className="mt-2 text-4xl font-black">{formatMoney(wallet?.balance, "CODE")}</p>
+                <p className="mt-3 text-xs text-emerald-100">Statut : {statusLabel[wallet?.status || ""] || wallet?.status || "Indisponible"}</p>
+              </div>
+            ) : (
+              <form onSubmit={handleWalletPinSubmit}
+                className="rounded-2xl bg-white p-7 shadow-sm dark:bg-slate-900">
+                <Wallet size={30} className="mb-4 text-emerald-700" />
+                <h3 className="mb-2 text-lg font-bold">
+                  {walletPinStatus?.has_pin ? "Déverrouiller mon portefeuille" : "Sécuriser mon portefeuille"}
+                </h3>
+                <p className="mb-5 text-sm text-slate-500">
+                  {walletPinStatus?.has_pin
+                    ? "Saisissez votre PIN pour consulter votre solde et vos transactions."
+                    : "Créez un PIN personnel de 6 à 8 chiffres."}
+                </p>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]{6,8}"
+                  maxLength={8}
+                  required
+                  autoComplete="new-password"
+                  placeholder="Code PIN (6 à 8 chiffres)"
+                  value={walletPin}
+                  onChange={(e) => setWalletPin(e.target.value)}
+                  className="mb-3 w-full rounded-xl border-slate-200 bg-transparent dark:border-slate-700"
+                />
+                {!walletPinStatus?.has_pin && (
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]{6,8}"
+                    maxLength={8}
+                    required
+                    autoComplete="new-password"
+                    placeholder="Confirmer le code PIN"
+                    value={walletPinConfirmation}
+                    onChange={(e) => setWalletPinConfirmation(e.target.value)}
+                    className="mb-4 w-full rounded-xl border-slate-200 bg-transparent dark:border-slate-700"
+                  />
+                )}
+                <button disabled={walletPinLoading}
+                  className="w-full rounded-xl bg-emerald-700 p-3 font-bold text-white disabled:opacity-50">
+                  {walletPinLoading ? "Vérification..." :
+                    walletPinStatus?.has_pin ? "Déverrouiller" : "Créer mon PIN"}
+                </button>
+              </form>
+            )}
 
             <form onSubmit={submitRecharge} className="rounded-2xl bg-white p-6 shadow-sm dark:bg-slate-900">
               <h3 className="mb-4 text-lg font-bold">Demander une recharge</h3>
@@ -930,22 +1360,24 @@ const Boutique: React.FC = () => {
               <button disabled={loading} className="w-full rounded-xl bg-emerald-700 p-3 font-bold text-white">Envoyer la demande</button>
             </form>
 
-            <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-slate-900">
-              <h3 className="mb-4 font-bold">Historique des transactions</h3>
-              {transactions.length === 0 ? <p className="text-sm text-slate-500">Aucune transaction.</p> :
-                transactions.map((t) => (
-                  <div key={t.id} className="flex justify-between gap-3 border-b border-slate-100 py-3 text-sm dark:border-slate-800">
-                    <div><p className="font-semibold">{t.description || t.type}</p><p className="text-xs text-slate-500">{t.created_at ? new Date(t.created_at).toLocaleString("fr-FR") : ""}</p></div>
-                    <strong>{money(t.amount)}</strong>
-                  </div>
-                ))}
-            </div>
+            {walletUnlocked && (
+              <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-slate-900">
+                <h3 className="mb-4 font-bold">Historique des transactions</h3>
+                {transactions.length === 0 ? <p className="text-sm text-slate-500">Aucune transaction.</p> :
+                  transactions.map((t) => (
+                    <div key={t.id} className="flex justify-between gap-3 border-b border-slate-100 py-3 text-sm dark:border-slate-800">
+                      <div><p className="font-semibold">{t.description || t.type}</p><p className="text-xs text-slate-500">{t.created_at ? new Date(t.created_at).toLocaleString("fr-FR") : ""}</p></div>
+                      <strong>{formatMoney(t.amount, "CODE")}</strong>
+                    </div>
+                  ))}
+              </div>
+            )}
             <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-slate-900">
               <h3 className="mb-4 font-bold">Mes demandes de recharge</h3>
               {recharges.length === 0 ? <p className="text-sm text-slate-500">Aucune demande.</p> :
                 recharges.map((r) => (
                   <div key={r.id} className="flex justify-between border-b border-slate-100 py-3 text-sm dark:border-slate-800">
-                    <span>{money(r.requested_amount)}</span>
+                    <span>{formatMoney(r.requested_amount, "CODE")}</span>
                     <span className={`rounded-full px-3 py-1 text-xs ${statusColor[r.status] || "bg-slate-100"}`}>{statusLabel[r.status] || r.status}</span>
                   </div>
                 ))}
@@ -1083,6 +1515,20 @@ const Boutique: React.FC = () => {
               <label className="text-sm font-semibold">E-mail
                 <input type="email" value={businessForm.email} onChange={(e) => setBusinessForm({ ...businessForm, email: e.target.value })}
                   className="mt-1 w-full rounded-xl border-slate-200 bg-transparent dark:border-slate-700" />
+              </label>
+              <label className="text-sm font-semibold sm:col-span-2">
+                Cachet officiel de l'entreprise *
+                <input
+                  key={stampInputKey}
+                  type="file"
+                  required
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setStampFile(e.target.files?.[0] || null)}
+                  className="mt-2 w-full rounded-xl border border-slate-200 p-3 dark:border-slate-700"
+                />
+                <span className="mt-1 block text-xs font-normal text-slate-500">
+                  Image JPEG, PNG ou WEBP — 5 Mo maximum. Ce cachet figurera sur les reçus officiels de votre entreprise.
+                </span>
               </label>
             </div>
             <button disabled={loading} className="mt-6 w-full rounded-xl bg-emerald-700 p-4 font-bold text-white disabled:opacity-50">Envoyer ma demande d'inscription</button>
