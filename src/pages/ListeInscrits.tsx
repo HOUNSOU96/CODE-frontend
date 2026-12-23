@@ -6780,6 +6780,32 @@ const ListeInscrits: React.FC = () => {
               "
             >
 
+              {user?.is_admin === true && (
+                <button
+                  onClick={() =>
+                    navigate("/admin/tresorerie-centrale")
+                  }
+                  className="
+                    inline-flex
+                    items-center
+                    justify-center
+                    gap-2
+                    px-5
+                    py-3
+                    font-bold
+                    rounded-xl
+                    bg-emerald-600
+                    text-white
+                    hover:bg-emerald-700
+                    transition
+                    shadow-sm
+                  "
+                >
+                  <ShieldCheck size={18} />
+                  Solde central CODE
+                </button>
+              )}
+
               <button
                 onClick={() =>
                   navigate(
