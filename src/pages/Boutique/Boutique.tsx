@@ -9,6 +9,7 @@ import boutiqueApi from "@/services/boutiqueService";
 import { useCurrency } from "@/services/currencyService";
 import "./boutique-premium.css";
 import MusicModule from "./MusicModule";
+import CarteQRCode from "@/components/boutique/CarteQRCode";
 
 type Profession = { profession: string; business_count: number };
 type Business = {
@@ -32,6 +33,7 @@ type Card = {
   status: string;
   business_name?: string;
   business_id?: number;
+  profession?: string;
   requested_at?: string;
   validated_at?: string;
 };
@@ -57,7 +59,7 @@ const statusColor: Record<string, string> = {
 const VisualCard: React.FC<{
   card: Card;
   holderName: string;
-  kind: "personnelle" | "client";
+  kind: "personnelle" | "client" | "professionnelle";
 }> = ({ card, holderName, kind }) => {
   const [flipped, setFlipped] = useState(false);
 
@@ -92,56 +94,107 @@ const VisualCard: React.FC<{
             </div>
           </div>
 
-          {/* VERSO */}
+          {/* VERSO PREMIUM */}
           <div
-            className="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-600 bg-gradient-to-br from-slate-950 via-slate-800 to-emerald-950 p-4 text-white shadow-xl sm:p-5"
+            className="absolute inset-0 overflow-hidden rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-[#071525] via-[#102c3a] to-[#064e3b] p-3 text-white shadow-2xl sm:p-4"
             style={{
               backfaceVisibility: "hidden",
               transform: "rotateY(180deg)",
             }}
           >
-            <div className="flex items-center justify-between border-b border-white/20 pb-2">
-              <span className="text-xs font-black tracking-[0.25em] text-emerald-300">
-                CODE
-              </span>
-              <span className="text-[10px] uppercase tracking-widest text-slate-300">
-                {kind === "personnelle" ? "Carte personnelle" : "Carte client"}
-              </span>
-            </div>
+            {/* Décoration de fond */}
+            <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full border border-emerald-300/10" />
+            <div className="pointer-events-none absolute -right-6 -top-10 h-28 w-28 rounded-full border border-emerald-300/10" />
+            <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-emerald-400/5 blur-2xl" />
 
-            <div className="min-w-0">
-              <p className="text-[9px] uppercase tracking-widest text-slate-400">
-                Titulaire
-              </p>
-              <p className="truncate text-sm font-bold sm:text-base">
-                {holderName || "Titulaire CODE"}
-              </p>
+            <div className="relative z-10 flex h-full flex-col justify-between">
+              {/* En-tête */}
+              <div className="flex items-center justify-between border-b border-white/15 pb-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-400/10">
+                    <ShieldCheck size={19} className="text-emerald-300" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-black tracking-[0.22em] text-white">
+                      CODE
+                    </p>
+                    <p className="text-[8px] font-medium tracking-[0.18em] text-emerald-200/70">
+                      IDENTITÉ NUMÉRIQUE
+                    </p>
+                  </div>
+                </div>
 
-              {kind === "client" && (
-                <>
-                  <p className="mt-2 text-[9px] uppercase tracking-widest text-slate-400">
-                    Entreprise associée
-                  </p>
-                  <p className="truncate text-xs font-semibold sm:text-sm">
-                    {card.business_name || "Entreprise"}
-                  </p>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-end justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[9px] uppercase text-slate-400">
-                  Numéro de carte
-                </p>
-                <p className="truncate text-xs font-bold tracking-wider sm:text-sm">
-                  {card.card_number || "En attente d'attribution"}
-                </p>
-                <span className={`mt-2 inline-block rounded-full px-2 py-1 text-[9px] font-bold ${color}`}>
-                  {label}
+                <span className="rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-emerald-200 sm:text-[9px]">
+                  {kind === "personnelle"
+                    ? "Carte personnelle"
+                    : kind === "client"
+                      ? "Carte client"
+                      : "Carte professionnelle"}
                 </span>
               </div>
-              <CreditCard size={27} className="shrink-0 text-emerald-300" />
+
+              {/* Informations du titulaire */}
+              <div className="relative z-10 min-w-0 py-2">
+                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                  Titulaire de la carte
+                </p>
+                <p className="mt-1 truncate text-base font-extrabold tracking-wide text-white sm:text-lg">
+                  {holderName || "Titulaire CODE"}
+                </p>
+
+                {(kind === "client" || kind === "professionnelle") && (
+                  <div className="mt-2">
+                    <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                      {kind === "client" ? "Entreprise associée" : "Entreprise"}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-semibold text-emerald-200 sm:text-sm">
+                      {card.business_name || "Entreprise"}
+                    </p>
+                    {kind === "professionnelle" && card.profession && (
+                      <p className="mt-0.5 truncate text-[10px] text-slate-300">
+                        {card.profession}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Pied de carte et QR code */}
+              <div className="flex items-end justify-between gap-2 border-t border-white/15 pt-2">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    Numéro de carte
+                  </p>
+                  <p className="mt-1 truncate text-xs font-black tracking-wider text-white sm:text-sm">
+                    {card.card_number || "En attente d'attribution"}
+                  </p>
+
+                  <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[8px] font-bold ${color}`}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                    {label}
+                  </span>
+
+                  <p className="mt-1.5 text-[7px] font-medium tracking-wide text-slate-400">
+                    CARTE OFFICIELLE • CODE
+                  </p>
+                </div>
+
+                {card.card_number && (
+                  <div className="shrink-0 rounded-xl bg-white p-1 shadow-lg shadow-black/20">
+                    <CarteQRCode
+                      cardNumber={card.card_number}
+                      cardType={
+                        kind === "personnelle"
+                          ? "personal"
+                          : kind === "client"
+                            ? "customer"
+                            : "business"
+                      }
+                      size={64}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -180,6 +233,8 @@ const Boutique: React.FC = () => {
 
   const [personalCards, setPersonalCards] = useState<Card[]>([]);
   const [customerCards, setCustomerCards] = useState<Card[]>([]);
+  const [businessCards, setBusinessCards] = useState<Card[]>([]);
+  const [businessCardLoadErrors, setBusinessCardLoadErrors] = useState<number[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [recharges, setRecharges] = useState<any[]>([]);
   const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
@@ -248,7 +303,56 @@ const Boutique: React.FC = () => {
     if (results[1].status === "fulfilled") setPersonalCards(results[1].value.data || []);
     if (results[2].status === "fulfilled") setCustomerCards(results[2].value.data?.cards || []);
     if (results[3].status === "fulfilled") setRecharges(results[3].value.data || []);
-    if (results[4].status === "fulfilled") setMyBusinesses(results[4].value.data || []);
+    if (results[4].status === "fulfilled") {
+      const ownedBusinesses: Business[] = results[4].value.data || [];
+      setMyBusinesses(ownedBusinesses);
+
+      const eligibleBusinesses = ownedBusinesses.filter(
+        (business) => business.status === "approved" && business.is_active
+      );
+
+      const cardResults = await Promise.allSettled(
+        eligibleBusinesses.map(async (business) => {
+          const response = await boutiqueApi.businessCard(business.id);
+          return {
+            ...response.data,
+            business_id: business.id,
+            business_name: business.name,
+            profession: business.profession,
+          } as Card;
+        })
+      );
+
+      const loadedCards: Card[] = [];
+      const failedBusinessIds: number[] = [];
+
+      cardResults.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          loadedCards.push(result.value);
+          return;
+        }
+
+        const business = eligibleBusinesses[index];
+        const httpStatus = (result.reason as any)?.response?.status;
+
+        // Une réponse 404 signifie qu'aucune carte n'a encore été créée.
+        if (httpStatus !== 404) {
+          failedBusinessIds.push(business.id);
+          console.error(
+            "Chargement de la carte professionnelle impossible :",
+            business.name,
+            result.reason
+          );
+        }
+      });
+
+      setBusinessCards(loadedCards);
+      setBusinessCardLoadErrors(failedBusinessIds);
+    } else {
+      setMyBusinesses([]);
+      setBusinessCards([]);
+      setBusinessCardLoadErrors([]);
+    }
   }, []);
 
   const lockWallet = () => {
@@ -1449,6 +1553,86 @@ const Boutique: React.FC = () => {
                     holderName={`${user?.prenom || ""} ${user?.nom || ""}`.trim()}
                   />
                 ))
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-900 sm:p-6">
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black">Mes cartes professionnelles</h3>
+                  <p className="text-xs text-slate-500">
+                    Cartes officielles de vos entreprises CODE
+                  </p>
+                </div>
+                <Building2 className="text-emerald-700" size={26} />
+              </div>
+
+              {myBusinesses.length === 0 ? (
+                <div className="py-6 text-center">
+                  <Building2 className="mx-auto mb-3 text-slate-300" size={42} />
+                  <p className="text-sm text-slate-500">
+                    Vous n'avez pas encore inscrit d'entreprise.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {myBusinesses.map((business) => {
+                    const card = businessCards.find(
+                      (item) => item.business_id === business.id
+                    );
+                    const cardLoadFailed = businessCardLoadErrors.includes(business.id);
+                    const canRequestCard =
+                      business.status === "approved" && business.is_active;
+
+                    return (
+                      <article
+                        key={business.id}
+                        className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+                      >
+                        <div className="mb-3">
+                          <h4 className="font-bold">{business.name}</h4>
+                          <p className="text-xs text-slate-500">{business.profession}</p>
+                        </div>
+
+                        {card ? (
+                          <VisualCard
+                            card={card}
+                            kind="professionnelle"
+                            holderName={business.name}
+                          />
+                        ) : cardLoadFailed ? (
+                          <div className="py-4 text-center">
+                            <p className="text-sm text-red-600">
+                              Impossible de charger cette carte. Actualisez la Boutique pour réessayer.
+                            </p>
+                          </div>
+                        ) : canRequestCard ? (
+                          <div className="py-4 text-center">
+                            <CreditCard className="mx-auto mb-3 text-slate-300" size={36} />
+                            <p className="mb-4 text-sm text-slate-500">
+                              Aucune carte professionnelle n'a encore été créée.
+                            </p>
+                            <button
+                              type="button"
+                              disabled={loading}
+                              onClick={() => action(
+                                () => boutiqueApi.requestBusinessCard(business.id),
+                                "Demande de carte professionnelle enregistrée."
+                              )}
+                              className="rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                            >
+                              Demander ma carte professionnelle
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="py-4 text-center text-sm text-slate-500">
+                            L'entreprise doit être approuvée et active avant de pouvoir demander une carte.
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </section>

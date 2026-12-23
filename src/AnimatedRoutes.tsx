@@ -4,6 +4,7 @@
 import React from "react";
 import Boutique from "./pages/Boutique/Boutique";
 import MaCartePersonnelle from "./pages/Boutique/MaCartePersonnelle";
+import VerificationCarte from "./pages/Boutique/VerificationCarte";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 
@@ -2531,6 +2532,11 @@ const AnimatedRoutes: React.FC = () => {
         {/* ==================================================
             BOUTIQUE CODE
             ================================================== */}
+
+        <Route
+          path="/verification-carte/:type/:cardNumber"
+          element={<VerificationCarte />}
+        />
 
         <Route
           path="/ma-carte-personnelle"
