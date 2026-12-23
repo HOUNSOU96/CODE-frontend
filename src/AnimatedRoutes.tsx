@@ -62,6 +62,7 @@ import RemediationVideo from "./pages/Maths/Test/RemediationVideo/RemediationVid
 import VideoPlayer from "./pages/VideoPlayer";
 
 import Dashboard from "./pages/AdminDashboard/Dashboard";
+import SoldeCentral from "./pages/admin/SoldeCentral";
 import AdminDocuments from "./pages/AdminDocuments";
 import AdminActivationCodes from "./pages/AdminActivationCodes";
 import ListeInscrits from "./pages/ListeInscrits";
@@ -775,6 +776,20 @@ const AnimatedRoutes: React.FC = () => {
         location={location}
         key={location.pathname}
       >
+
+        {/* ==================================================
+            ADMIN — SOLDE CENTRAL CODE
+            ================================================== */}
+        <Route
+          path="/admin/tresorerie-centrale"
+          element={
+            <RequireAuth>
+              <Layout>
+                <SoldeCentral />
+              </Layout>
+            </RequireAuth>
+          }
+        />
 
         {/* ==================================================
             ROUTES PUBLIQUES

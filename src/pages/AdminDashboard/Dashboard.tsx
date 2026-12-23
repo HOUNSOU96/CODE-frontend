@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
 
 import {
   LineChart,
@@ -42,6 +43,7 @@ interface Eleve {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [connexionsJour, setConnexionsJour] = useState<
     ConnexionJour[]
@@ -338,6 +340,16 @@ export default function Dashboard() {
             </div>
 
           </div>
+
+          {/* ACCÈS AU SOLDE CENTRAL — ADMINISTRATEURS UNIQUEMENT */}
+          {user?.is_admin === true && (
+            <button
+              onClick={() => navigate("/admin/tresorerie-centrale")}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md transition"
+            >
+              Solde central CODE
+            </button>
+          )}
 
           {/* DROITE */}
 
