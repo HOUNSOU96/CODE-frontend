@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { jsPDF } from "jspdf";
+import html2canvas from "html2canvas";
 import {
-  Store, Search, Wallet, CreditCard, Building2, Package,
+  Store, Search, Wallet, CreditCard, Building2, Package, Download, Loader2,
   RefreshCw, Plus, MapPin, Phone, Mail, ArrowLeft,
   ShoppingBag, Clock, CheckCircle2, XCircle, Upload, ShieldCheck,
 } from "lucide-react";
@@ -11,7 +14,26 @@ import "./boutique-premium.css";
 import MusicModule from "./MusicModule";
 import CarteQRCode from "@/components/boutique/CarteQRCode";
 
-type Profession = { profession: string; business_count: number };
+type Profession = {
+  id: number;
+  name: string;
+  profession: string;
+  description?: string | null;
+  is_active?: boolean;
+  family_id: number;
+  family_name?: string | null;
+  family_is_active?: boolean;
+  business_count: number;
+};
+
+type ProfessionFamily = {
+  id: number;
+  name: string;
+  description?: string | null;
+  is_active: boolean;
+  sort_order: number;
+  profession_count: number;
+};
 type Business = {
   id: number; name: string; slug: string; description?: string;
   profession: string; address?: string; city?: string; country?: string;
@@ -62,9 +84,74 @@ const VisualCard: React.FC<{
   kind: "personnelle" | "client" | "professionnelle";
 }> = ({ card, holderName, kind }) => {
   const [flipped, setFlipped] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const frontExportRef = useRef<HTMLDivElement>(null);
+  const backExportRef = useRef<HTMLDivElement>(null);
 
   const label = statusLabel[card.status] || card.status;
   const color = statusColor[card.status] || "bg-slate-100 text-slate-700";
+
+  const downloadCard = async () => {
+    if (!frontExportRef.current || !backExportRef.current || exporting) return;
+
+    setExporting(true);
+
+    try {
+      await document.fonts.ready;
+
+      const options = {
+        scale: 3,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+      };
+
+      const frontCanvas = await html2canvas(frontExportRef.current, options);
+      const backCanvas = await html2canvas(backExportRef.current, options);
+
+      const pdf = new jsPDF({
+        orientation: "landscape",
+        unit: "mm",
+        format: [85.6, 42.8],
+        compress: true,
+      });
+
+      pdf.addImage(
+        frontCanvas.toDataURL("image/png"),
+        "PNG", 0, 0, 85.6, 42.8
+      );
+
+      pdf.addPage([85.6, 42.8], "landscape");
+
+      pdf.addImage(
+        backCanvas.toDataURL("image/png"),
+        "PNG", 0, 0, 85.6, 42.8
+      );
+
+      const safeName = (holderName || "Titulaire")
+        .normalize("NFD")
+        .replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9_-]/g, "_");
+
+      const typeName = kind === "personnelle"
+        ? "personnelle"
+        : kind === "client"
+          ? "client"
+          : "professionnelle";
+
+      const number = card.card_number || "sans-numero";
+
+      pdf.save(`CODE-Carte-${typeName}-${safeName}-${number}.pdf`);
+    } catch (error) {
+      console.error("Erreur téléchargement carte :", error);
+      window.alert(
+        "Impossible de télécharger la carte. Veuillez réessayer."
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="mx-auto mb-6 w-full max-w-[440px]">
@@ -200,6 +287,228 @@ const VisualCard: React.FC<{
         </div>
       </div>
 
+      {/* ZONE D'EXPORTATION : RECTO ET VERSO */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          left: "-12000px",
+          top: 0,
+          width: "1200px",
+          zIndex: -1,
+          pointerEvents: "none",
+        }}
+      >
+        {/* RECTO */}
+        <div
+          ref={frontExportRef}
+          style={{
+            position: "relative",
+            width: "1200px",
+            height: "600px",
+            overflow: "hidden",
+            background: "#ffffff",
+          }}
+        >
+          <img
+            src="/images/recto.png"
+            crossOrigin="anonymous"
+            alt=""
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "fill",
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              bottom: "24px",
+              left: "35px",
+              padding: "12px 24px",
+              borderRadius: "12px",
+              background: "rgba(0,0,0,0.72)",
+              color: "#ffffff",
+              fontSize: "30px",
+              fontWeight: 800,
+            }}
+          >
+            {card.card_number || "NUMÉRO EN ATTENTE"}
+          </div>
+        </div>
+
+        {/* VERSO */}
+        <div
+          ref={backExportRef}
+          style={{
+            position: "relative",
+            width: "1200px",
+            height: "600px",
+            overflow: "hidden",
+            boxSizing: "border-box",
+            padding: "42px",
+            background: "linear-gradient(135deg,#071525,#102c3a,#064e3b)",
+            color: "#ffffff",
+            fontFamily: "Arial,sans-serif",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            border: "3px solid #10b981",
+            borderRadius: "32px",
+          }}
+        >
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            borderBottom: "2px solid rgba(255,255,255,0.2)",
+            paddingBottom: "25px",
+          }}>
+            <div>
+              <div style={{
+                fontSize: "48px",
+                fontWeight: 900,
+                letterSpacing: "12px",
+              }}>
+                CODE
+              </div>
+              <div style={{
+                fontSize: "17px",
+                color: "#a7f3d0",
+                letterSpacing: "5px",
+              }}>
+                IDENTITÉ NUMÉRIQUE
+              </div>
+            </div>
+
+            <div style={{
+              padding: "15px 24px",
+              border: "1px solid #6ee7b7",
+              borderRadius: "20px",
+              color: "#a7f3d0",
+              fontSize: "22px",
+              fontWeight: 800,
+            }}>
+              {kind === "personnelle"
+                ? "CARTE PERSONNELLE"
+                : kind === "client"
+                  ? "CARTE CLIENT"
+                  : "CARTE PROFESSIONNELLE"}
+            </div>
+          </div>
+
+          <div>
+            <div style={{
+              fontSize: "17px",
+              color: "#94a3b8",
+              letterSpacing: "4px",
+            }}>
+              TITULAIRE DE LA CARTE
+            </div>
+
+            <div style={{
+              marginTop: "15px",
+              fontSize: "42px",
+              fontWeight: 900,
+            }}>
+              {holderName || "Titulaire CODE"}
+            </div>
+
+            {(kind === "client" || kind === "professionnelle") && (
+              <div style={{ marginTop: "20px" }}>
+                <div style={{
+                  fontSize: "17px",
+                  color: "#94a3b8",
+                }}>
+                  {kind === "client"
+                    ? "ENTREPRISE ASSOCIÉE"
+                    : "ENTREPRISE"}
+                </div>
+                <div style={{
+                  marginTop: "8px",
+                  fontSize: "28px",
+                  fontWeight: 700,
+                  color: "#a7f3d0",
+                }}>
+                  {card.business_name || "Entreprise"}
+                </div>
+                {kind === "professionnelle" && card.profession && (
+                  <div style={{
+                    marginTop: "8px",
+                    fontSize: "21px",
+                    color: "#cbd5e1",
+                  }}>
+                    {card.profession}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-end",
+            borderTop: "2px solid rgba(255,255,255,0.2)",
+            paddingTop: "18px",
+          }}>
+            <div>
+              <div style={{
+                fontSize: "17px",
+                color: "#94a3b8",
+              }}>
+                NUMÉRO DE CARTE
+              </div>
+              <div style={{
+                marginTop: "10px",
+                fontSize: "28px",
+                fontWeight: 900,
+              }}>
+                {card.card_number || "En attente d'attribution"}
+              </div>
+              <div style={{
+                marginTop: "15px",
+                fontSize: "17px",
+                color: "#a7f3d0",
+              }}>
+                STATUT : {label.toUpperCase()}
+              </div>
+              <div style={{
+                marginTop: "12px",
+                fontSize: "15px",
+                color: "#94a3b8",
+                letterSpacing: "3px",
+              }}>
+                CARTE OFFICIELLE • CODE
+              </div>
+            </div>
+
+            {card.card_number && (
+              <div style={{
+                background: "#ffffff",
+                padding: "10px",
+                borderRadius: "15px",
+              }}>
+                <CarteQRCode
+                  cardNumber={card.card_number}
+                  cardType={
+                    kind === "personnelle"
+                      ? "personal"
+                      : kind === "client"
+                        ? "customer"
+                        : "business"
+                  }
+                  size={190}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ACTIONS DE LA CARTE */}
       <button
         type="button"
         onClick={() => setFlipped((value) => !value)}
@@ -208,11 +517,35 @@ const VisualCard: React.FC<{
         <RefreshCw size={16} />
         {flipped ? "Voir le recto" : "Voir le verso"}
       </button>
+
+      <button
+        type="button"
+        onClick={downloadCard}
+        disabled={exporting}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
+      >
+        {exporting ? (
+          <>
+            <Loader2 size={19} className="animate-spin" />
+            Préparation du PDF...
+          </>
+        ) : (
+          <>
+            <Download size={19} />
+            Télécharger ma carte (PDF)
+          </>
+        )}
+      </button>
+
+      <p className="mt-2 text-center text-xs text-slate-500">
+        PDF haute résolution • Recto et verso
+      </p>
     </div>
   );
 };
 
 const Boutique: React.FC = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { formatMoney } = useCurrency(user?.preferred_currency || "XOF");
   const isAdmin = user?.is_admin === true;
@@ -221,6 +554,12 @@ const Boutique: React.FC = () => {
   const [adminQueues, setAdminQueues] = useState<Record<string, any[]>>({});
   const [adminLoading, setAdminLoading] = useState(false);
   const [professions, setProfessions] = useState<Profession[]>([]);
+  const [professionFamilies, setProfessionFamilies] = useState<ProfessionFamily[]>([]);
+  const [adminProfessions, setAdminProfessions] = useState<Profession[]>([]);
+  const [adminProfessionFamilies, setAdminProfessionFamilies] = useState<ProfessionFamily[]>([]);
+  const [adminProfessionLoading, setAdminProfessionLoading] = useState(false);
+  const [adminFamilyLoading, setAdminFamilyLoading] = useState(false);
+  const [adminProfessionSaving, setAdminProfessionSaving] = useState(false);
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [myBusinesses, setMyBusinesses] = useState<Business[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -245,7 +584,7 @@ const Boutique: React.FC = () => {
   const [error, setError] = useState("");
 
   const [businessForm, setBusinessForm] = useState({
-    name: "", profession: "", description: "", address: "",
+    name: "", profession_id: "", description: "", address: "",
     city: "", country: "Bénin", telephone: "", email: "",
   });
   const [rechargeForm, setRechargeForm] = useState({
@@ -280,11 +619,14 @@ const Boutique: React.FC = () => {
   };
 
   const loadCatalogue = useCallback(async () => {
-    const [p, b] = await Promise.all([
+    const [p, f, b] = await Promise.all([
       boutiqueApi.professions(),
+      boutiqueApi.professionFamilies(),
       boutiqueApi.businesses(selectedProfession || undefined),
     ]);
+
     setProfessions(p.data || []);
+    setProfessionFamilies(f.data || []);
     setBusinesses(b.data || []);
   }, [selectedProfession]);
 
@@ -449,11 +791,354 @@ const Boutique: React.FC = () => {
     }
   }, [tab]);
 
+  const loadAdminProfessionFamilies = useCallback(async () => {
+    setAdminFamilyLoading(true);
+
+    try {
+      const response = await boutiqueApi.adminProfessionFamilies();
+      setAdminProfessionFamilies(response.data || []);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.detail ||
+        "Impossible de charger les familles de métiers."
+      );
+    } finally {
+      setAdminFamilyLoading(false);
+    }
+  }, []);
+
+  const createAdminProfessionFamily = async () => {
+    const name = window.prompt("Nom de la nouvelle famille de métiers :");
+    if (name === null) return;
+
+    const cleanName = name.trim();
+    if (!cleanName || cleanName.length > 150) {
+      setError("Le nom de la famille doit contenir entre 1 et 150 caractères.");
+      return;
+    }
+
+    const description = window.prompt("Description de la famille (facultative) :", "");
+    if (description === null) return;
+
+    const orderInput = window.prompt("Ordre d'affichage (nombre entier) :", "0");
+    if (orderInput === null) return;
+
+    const sortOrder = Number(orderInput);
+    if (!Number.isInteger(sortOrder)) {
+      setError("L'ordre d'affichage doit être un nombre entier.");
+      return;
+    }
+
+    setAdminProfessionSaving(true);
+    try {
+      await boutiqueApi.adminCreateProfessionFamily({
+        name: cleanName,
+        description: description.trim(),
+        sort_order: sortOrder,
+      });
+
+      notify("Famille de métiers créée.");
+      await Promise.all([
+        loadAdminProfessionFamilies(),
+        loadCatalogue(),
+      ]);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAdminProfessionSaving(false);
+    }
+  };
+
+  const editAdminProfessionFamily = async (family: ProfessionFamily) => {
+    const name = window.prompt("Modifier le nom de la famille :", family.name);
+    if (name === null) return;
+
+    const cleanName = name.trim();
+    if (!cleanName || cleanName.length > 150) {
+      setError("Le nom de la famille doit contenir entre 1 et 150 caractères.");
+      return;
+    }
+
+    const description = window.prompt(
+      "Modifier la description :",
+      family.description || ""
+    );
+    if (description === null) return;
+
+    const orderInput = window.prompt(
+      "Modifier l'ordre d'affichage :",
+      String(family.sort_order ?? 0)
+    );
+    if (orderInput === null) return;
+
+    const sortOrder = Number(orderInput);
+    if (!Number.isInteger(sortOrder)) {
+      setError("L'ordre d'affichage doit être un nombre entier.");
+      return;
+    }
+
+    setAdminProfessionSaving(true);
+    try {
+      await boutiqueApi.adminUpdateProfessionFamily(family.id, {
+        name: cleanName,
+        description: description.trim(),
+        sort_order: sortOrder,
+      });
+
+      notify("Famille modifiée.");
+      await Promise.all([
+        loadAdminProfessionFamilies(),
+        loadCatalogue(),
+      ]);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAdminProfessionSaving(false);
+    }
+  };
+
+  const toggleAdminProfessionFamily = async (family: ProfessionFamily) => {
+    const active = family.is_active === true;
+
+    const confirmed = window.confirm(
+      active
+        ? `Désactiver la famille « ${family.name} » ? Ses métiers ne seront plus proposés publiquement.`
+        : `Réactiver la famille « ${family.name} » ?`
+    );
+
+    if (!confirmed) return;
+
+    setAdminProfessionSaving(true);
+    try {
+      await boutiqueApi.adminUpdateProfessionFamily(family.id, {
+        is_active: !active,
+      });
+
+      notify(active ? "Famille désactivée." : "Famille réactivée.");
+      await Promise.all([
+        loadAdminProfessionFamilies(),
+        loadAdminProfessions(),
+        loadCatalogue(),
+      ]);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAdminProfessionSaving(false);
+    }
+  };
+
+  const loadAdminProfessions = useCallback(async () => {
+    setAdminProfessionLoading(true);
+
+    try {
+      const response = await boutiqueApi.adminProfessions();
+      setAdminProfessions(response.data || []);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.detail ||
+        "Impossible de charger le catalogue officiel des métiers."
+      );
+    } finally {
+      setAdminProfessionLoading(false);
+    }
+  }, []);
+
+  const createAdminProfession = async () => {
+    const name = window.prompt("Nom du nouveau métier :");
+    if (name === null) return;
+
+    const cleanName = name.trim();
+
+    if (!cleanName) {
+      setError("Le nom du métier est obligatoire.");
+      return;
+    }
+
+    if (cleanName.length > 150) {
+      setError("Le nom du métier ne doit pas dépasser 150 caractères.");
+      return;
+    }
+
+    const description = window.prompt(
+      "Description du métier (facultative) :",
+      ""
+    );
+
+    if (description === null) return;
+
+    const activeFamilies = adminProfessionFamilies.filter(
+      (family) => family.is_active
+    );
+
+    if (activeFamilies.length === 0) {
+      setError("Créez d'abord une famille de métiers active.");
+      return;
+    }
+
+    const familyChoices = activeFamilies
+      .map((family) => `${family.id} - ${family.name}`)
+      .join("\n");
+
+    const familyInput = window.prompt(
+      `Indiquez l'identifiant de la famille :\n${familyChoices}`
+    );
+
+    if (familyInput === null) return;
+
+    const familyId = Number(familyInput.trim());
+    const selectedFamily = activeFamilies.find(
+      (family) => family.id === familyId
+    );
+
+    if (!selectedFamily) {
+      setError("Famille invalide ou inactive.");
+      return;
+    }
+
+    setAdminProfessionSaving(true);
+
+    try {
+      await boutiqueApi.adminCreateProfession({
+        name: cleanName,
+        description: description.trim(),
+        family_id: familyId,
+      });
+
+      notify("Métier ajouté au catalogue officiel.");
+
+      await Promise.all([
+        loadAdminProfessions(),
+        loadCatalogue(),
+      ]);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAdminProfessionSaving(false);
+    }
+  };
+
+  const editAdminProfession = async (profession: Profession) => {
+    const name = window.prompt(
+      "Modifier le nom du métier :",
+      profession.name
+    );
+
+    if (name === null) return;
+
+    const cleanName = name.trim();
+
+    if (!cleanName || cleanName.length > 150) {
+      setError("Le nom du métier doit contenir entre 1 et 150 caractères.");
+      return;
+    }
+
+    const description = window.prompt(
+      "Modifier la description :",
+      profession.description || ""
+    );
+
+    if (description === null) return;
+
+    const activeFamilies = adminProfessionFamilies.filter(
+      (family) => family.is_active
+    );
+
+    if (activeFamilies.length === 0) {
+      setError("Aucune famille active n'est disponible.");
+      return;
+    }
+
+    const familyChoices = activeFamilies
+      .map((family) => `${family.id} - ${family.name}`)
+      .join("\n");
+
+    const familyInput = window.prompt(
+      `Identifiant de la nouvelle famille :\n${familyChoices}`,
+      String(profession.family_id)
+    );
+
+    if (familyInput === null) return;
+
+    const familyId = Number(familyInput.trim());
+    const selectedFamily = activeFamilies.find(
+      (family) => family.id === familyId
+    );
+
+    if (!selectedFamily) {
+      setError("Famille invalide ou inactive.");
+      return;
+    }
+
+    setAdminProfessionSaving(true);
+
+    try {
+      await boutiqueApi.adminUpdateProfession(profession.id, {
+        name: cleanName,
+        description: description.trim(),
+        family_id: familyId,
+      });
+
+      notify("Métier modifié avec succès.");
+
+      await Promise.all([
+        loadAdminProfessions(),
+        loadCatalogue(),
+      ]);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAdminProfessionSaving(false);
+    }
+  };
+
+  const toggleAdminProfession = async (profession: Profession) => {
+    const active = profession.is_active === true;
+
+    const confirmed = window.confirm(
+      active
+        ? `Désactiver le métier « ${profession.name} » ? Les nouvelles entreprises ne pourront plus le choisir.`
+        : `Réactiver le métier « ${profession.name} » ?`
+    );
+
+    if (!confirmed) return;
+
+    setAdminProfessionSaving(true);
+
+    try {
+      await boutiqueApi.adminUpdateProfession(profession.id, {
+        is_active: !active,
+      });
+
+      notify(
+        active
+          ? "Métier désactivé."
+          : "Métier réactivé."
+      );
+
+      await Promise.all([
+        loadAdminProfessions(),
+        loadCatalogue(),
+      ]);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAdminProfessionSaving(false);
+    }
+  };
+
   useEffect(() => {
     if (tab === "admin" && isAdmin) {
       loadAdmin();
+      loadAdminProfessions();
+      loadAdminProfessionFamilies();
     }
-  }, [tab, isAdmin, loadAdmin]);
+  }, [
+    tab,
+    isAdmin,
+    loadAdmin,
+    loadAdminProfessions,
+    loadAdminProfessionFamilies,
+  ]);
 
   const processAdminAction = async (
     category: string,
@@ -753,12 +1438,32 @@ const Boutique: React.FC = () => {
       return;
     }
 
+    if (!businessForm.profession_id) {
+      setError("Veuillez sélectionner un métier dans le catalogue officiel.");
+      return;
+    }
+
+    const selectedProfessionId = Number(businessForm.profession_id);
+
+    const selectedProfessionExists = professions.some(
+      (profession) => profession.id === selectedProfessionId
+    );
+
+    if (!selectedProfessionExists) {
+      setError("Le métier sélectionné n'est plus disponible. Actualisez la liste.");
+      return;
+    }
+
     const data = new FormData();
 
-    Object.entries(businessForm).forEach(([key, value]) => {
-      data.append(key, value);
-    });
-
+    data.append("name", businessForm.name.trim());
+    data.append("profession_id", String(selectedProfessionId));
+    data.append("description", businessForm.description);
+    data.append("address", businessForm.address);
+    data.append("city", businessForm.city);
+    data.append("country", businessForm.country);
+    data.append("telephone", businessForm.telephone);
+    data.append("email", businessForm.email);
     data.append("stamp", stampFile);
 
     const success = await action(
@@ -768,7 +1473,7 @@ const Boutique: React.FC = () => {
 
     if (success) {
       setBusinessForm({
-        name: "", profession: "", description: "", address: "",
+        name: "", profession_id: "", description: "", address: "",
         city: "", country: "Bénin", telephone: "", email: "",
       });
       setStampFile(null);
@@ -1031,6 +1736,250 @@ const Boutique: React.FC = () => {
           </section>
         )}
 
+        {tab === "admin" && isAdmin && (
+          <section className="mb-8 rounded-2xl border border-cyan-200 bg-white p-5 shadow-sm dark:border-cyan-900 dark:bg-slate-900">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black">Familles de métiers</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Organisez les métiers par grandes catégories.
+                  Une famille inactive ne sera plus proposée publiquement.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={loadAdminProfessionFamilies}
+                  disabled={adminFamilyLoading || adminProfessionSaving}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={adminFamilyLoading ? "animate-spin" : ""}
+                  />
+                  Actualiser
+                </button>
+
+                <button
+                  type="button"
+                  onClick={createAdminProfessionFamily}
+                  disabled={adminProfessionSaving}
+                  className="flex items-center gap-2 rounded-xl bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-800 disabled:opacity-50"
+                >
+                  <Plus size={16} />
+                  Ajouter une famille
+                </button>
+              </div>
+            </div>
+
+            {adminFamilyLoading ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                Chargement des familles...
+              </p>
+            ) : adminProfessionFamilies.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center dark:border-slate-700">
+                <p className="font-semibold">Aucune famille enregistrée.</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Créez une famille avant d'ajouter des métiers.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {adminProfessionFamilies.map((family) => {
+                  const active = family.is_active === true;
+
+                  return (
+                    <article
+                      key={family.id}
+                      className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold">{family.name}</h3>
+                          <span className={`rounded-full px-2 py-1 text-xs font-bold ${
+                            active
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-100 text-slate-600"
+                          }`}>
+                            {active ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+
+                        {family.description && (
+                          <p className="mt-1 text-sm text-slate-500">
+                            {family.description}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-xs font-semibold text-slate-500">
+                          Ordre : {family.sort_order} · {family.profession_count || 0} métier(s)
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => editAdminProfessionFamily(family)}
+                          disabled={adminProfessionSaving}
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-800"
+                        >
+                          Modifier
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleAdminProfessionFamily(family)}
+                          disabled={adminProfessionSaving}
+                          className={`rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50 ${
+                            active
+                              ? "bg-amber-600 hover:bg-amber-700"
+                              : "bg-emerald-700 hover:bg-emerald-800"
+                          }`}
+                        >
+                          {active ? "Désactiver" : "Réactiver"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "admin" && isAdmin && (
+          <section className="mb-8 rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-slate-900">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black">
+                  Catalogue officiel des métiers
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Seuls les métiers actifs sont proposés lors de l'inscription
+                  des entreprises.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => Promise.all([
+                    loadAdminProfessionFamilies(),
+                    loadAdminProfessions(),
+                  ])}
+                  disabled={adminProfessionLoading || adminFamilyLoading || adminProfessionSaving}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={adminProfessionLoading ? "animate-spin" : ""}
+                  />
+                  Actualiser
+                </button>
+
+                <button
+                  type="button"
+                  onClick={createAdminProfession}
+                  disabled={adminProfessionSaving}
+                  className="flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  <Plus size={16} />
+                  Ajouter un métier
+                </button>
+              </div>
+            </div>
+
+            {adminProfessionLoading ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                Chargement du catalogue...
+              </p>
+            ) : adminProfessions.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center dark:border-slate-700">
+                <p className="font-semibold">
+                  Aucun métier enregistré.
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Ajoutez les premiers métiers pour permettre aux entreprises
+                  de s'inscrire.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {adminProfessions.map((profession) => {
+                  const active = profession.is_active === true;
+
+                  return (
+                    <article
+                      key={profession.id}
+                      className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold">
+                            {profession.name}
+                          </h3>
+
+                          <span className={`rounded-full px-2 py-1 text-xs font-bold ${
+                            active
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-100 text-slate-600"
+                          }`}>
+                            {active ? "Actif" : "Inactif"}
+                          </span>
+                        </div>
+
+                        {profession.description && (
+                          <p className="mt-1 text-sm text-slate-500">
+                            {profession.description}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-xs font-semibold text-cyan-700 dark:text-cyan-400">
+                          Famille : {profession.family_name || "Non renseignée"}
+                        </p>
+                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                          {profession.business_count || 0} entreprise(s) associée(s)
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => editAdminProfession(profession)}
+                          disabled={adminProfessionSaving}
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-800"
+                        >
+                          Modifier
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleAdminProfession(profession)}
+                          disabled={adminProfessionSaving}
+                          className={`rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50 ${
+                            active
+                              ? "bg-amber-600 hover:bg-amber-700"
+                              : "bg-emerald-700 hover:bg-emerald-800"
+                          }`}
+                        >
+                          {active ? "Désactiver" : "Réactiver"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {adminProfessionSaving && (
+              <p className="mt-3 text-center text-xs text-slate-500">
+                Enregistrement en cours...
+              </p>
+            )}
+          </section>
+        )}
+
         {tab === "admin" && isAdmin && <MusicModule isAdmin preferredCurrency={user?.preferred_currency || "XOF"} />}
 
         {tab === "catalogue" && !selectedBusiness && (
@@ -1053,12 +2002,36 @@ const Boutique: React.FC = () => {
                   className={`shrink-0 rounded-full px-4 py-2 text-sm ${!selectedProfession ? "bg-emerald-700 text-white" : "bg-white dark:bg-slate-900"}`}>
                   Tous les métiers
                 </button>
-                {professions.map((p) => (
-                  <button key={p.profession} onClick={() => setSelectedProfession(p.profession)}
-                    className={`shrink-0 rounded-full px-4 py-2 text-sm ${selectedProfession === p.profession ? "bg-emerald-700 text-white" : "bg-white dark:bg-slate-900"}`}>
-                    {p.profession} ({p.business_count})
-                  </button>
-                ))}
+                {professionFamilies.map((family) => {
+                  const familyProfessions = professions.filter(
+                    (profession) => profession.family_id === family.id
+                  );
+
+                  if (familyProfessions.length === 0) return null;
+
+                  return (
+                    <div key={family.id} className="flex shrink-0 flex-col gap-2">
+                      <span className="text-xs font-black uppercase tracking-wide text-slate-500">
+                        {family.name}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {familyProfessions.map((p) => (
+                          <button
+                            key={p.id}
+                            onClick={() => setSelectedProfession(p.profession)}
+                            className={`shrink-0 rounded-full px-4 py-2 text-sm ${
+                              selectedProfession === p.profession
+                                ? "bg-emerald-700 text-white"
+                                : "bg-white dark:bg-slate-900"
+                            }`}
+                          >
+                            {p.profession} ({p.business_count})
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -1245,6 +2218,24 @@ const Boutique: React.FC = () => {
                                 Afficher les coordonnées
                               </button>
                             )}
+
+                            {request.status === "paid" && (
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    const response = await boutiqueApi.communicationOpen(request.id);
+                                    const conversationId = response.data?.id;
+                                    if (!conversationId) throw new Error("Conversation introuvable.");
+                                    navigate(`/boutique/communication/${conversationId}`);
+                                  } catch (err) {
+                                    fail(err);
+                                  }
+                                }}
+                                className="mt-3 ml-2 inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white"
+                              >
+                                <span aria-hidden="true">💬</span> Ouvrir la conversation
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -1320,6 +2311,24 @@ const Boutique: React.FC = () => {
                                 Refuser
                               </button>
                             </div>
+                          )}
+
+                          {request.status === "paid" && (
+                            <button
+                              onClick={async () => {
+                                try {
+                                  const response = await boutiqueApi.communicationOpen(request.id);
+                                  const conversationId = response.data?.id;
+                                  if (!conversationId) throw new Error("Conversation introuvable.");
+                                  navigate(`/boutique/communication/${conversationId}`);
+                                } catch (err) {
+                                  fail(err);
+                                }
+                              }}
+                              className="mt-3 inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-sm font-bold text-white"
+                            >
+                              💬 Ouvrir la conversation
+                            </button>
                           )}
                         </div>
                       ))}
@@ -1675,10 +2684,44 @@ const Boutique: React.FC = () => {
                   className="mt-1 w-full rounded-xl border-slate-200 bg-transparent dark:border-slate-700" />
               </label>
               <label className="text-sm font-semibold">Métier *
-                <input required list="boutique-professions" value={businessForm.profession}
-                  onChange={(e) => setBusinessForm({ ...businessForm, profession: e.target.value })}
-                  className="mt-1 w-full rounded-xl border-slate-200 bg-transparent dark:border-slate-700" />
-                <datalist id="boutique-professions">{professions.map((p) => <option key={p.profession} value={p.profession} />)}</datalist>
+                <select
+                  required
+                  value={businessForm.profession_id}
+                  onChange={(e) => setBusinessForm({
+                    ...businessForm,
+                    profession_id: e.target.value,
+                  })}
+                  disabled={professions.length === 0}
+                  className="mt-1 w-full rounded-xl border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <option value="">
+                    {professions.length === 0
+                      ? "Aucun métier disponible"
+                      : "Sélectionnez un métier"}
+                  </option>
+                  {professionFamilies.map((family) => {
+                    const familyProfessions = professions.filter(
+                      (profession) => profession.family_id === family.id
+                    );
+
+                    if (familyProfessions.length === 0) return null;
+
+                    return (
+                      <optgroup key={family.id} label={family.name}>
+                        {familyProfessions.map((profession) => (
+                          <option key={profession.id} value={profession.id}>
+                            {profession.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                </select>
+                {professions.length === 0 && (
+                  <span className="mt-1 block text-xs font-normal text-amber-700">
+                    Le catalogue ne contient actuellement aucun métier actif.
+                  </span>
+                )}
               </label>
               <label className="text-sm font-semibold sm:col-span-2">Description
                 <textarea value={businessForm.description} onChange={(e) => setBusinessForm({ ...businessForm, description: e.target.value })}

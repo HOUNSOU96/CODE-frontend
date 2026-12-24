@@ -3,8 +3,10 @@
 
 import React from "react";
 import Boutique from "./pages/Boutique/Boutique";
+import BoutiqueCommunication from "./pages/Boutique/Communication";
 import MaCartePersonnelle from "./pages/Boutique/MaCartePersonnelle";
 import VerificationCarte from "./pages/Boutique/VerificationCarte";
+import VitrineEntreprise from "./pages/Boutique/VitrineEntreprise";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 
@@ -263,7 +265,7 @@ import PsychologieEducation from "./pages/Etudiant/Pedagogie/PsychologieEducatio
 import TechnologiesEducatives from "./pages/Etudiant/Pedagogie/TechnologiesEducatives";
 
 import Commerce from "./pages/Etudiant/Professionnelle/Commerce";
-import Communication from "./pages/Etudiant/Professionnelle/Communication";
+import CommunicationProfessionnelle from "./pages/Etudiant/Professionnelle/Communication";
 import Entrepreneuriat from "./pages/Etudiant/Professionnelle/Entrepreneuriat";
 import Gestion from "./pages/Etudiant/Professionnelle/Gestion";
 import Management from "./pages/Etudiant/Professionnelle/Management";
@@ -799,6 +801,11 @@ const AnimatedRoutes: React.FC = () => {
         <Route
           path="/"
           element={<Page1 />}
+        />
+
+        <Route
+          path="/entreprise/:slug"
+          element={<VitrineEntreprise />}
         />
 
         <Route
@@ -1664,7 +1671,7 @@ const AnimatedRoutes: React.FC = () => {
           path="/domaines/professionnelle/communication"
           element={
             <Layout>
-              <Communication />
+              <CommunicationProfessionnelle />
             </Layout>
           }
         />
@@ -2555,6 +2562,17 @@ const AnimatedRoutes: React.FC = () => {
             <RequireAuth>
               <Layout>
                 <Boutique />
+              </Layout>
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path="/boutique/communication/:conversationId?"
+          element={
+            <RequireAuth>
+              <Layout>
+                <BoutiqueCommunication />
               </Layout>
             </RequireAuth>
           }

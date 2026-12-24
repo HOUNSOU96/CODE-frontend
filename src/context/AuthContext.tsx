@@ -21,6 +21,7 @@ type AuthContextType = {
   logout: () => void;
   isVerified: boolean;
   isAuthenticated: boolean;
+  isAuthReady: boolean;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -38,11 +39,13 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const [isVerified, setIsVerified] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [isVerified, setIsVerified] = useState<boolean>(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [authRestored, setAuthRestored] = useState(false);
 
-// ============================================================
-  // RESTAURATION DE LA SESSION
+  // ============================================================
+  // RESTAURATION INITIALE DE LA SESSION
   // ============================================================
   useEffect(() => {
     const storedToken = localStorage.getItem("token");
@@ -64,7 +67,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(restoredUser);
         } catch (err) {
           console.error(
-            "⚠️ Impossible de parser l'utilisateur stocké :",
+            "Impossible de parser l'utilisateur stocké :",
             err
           );
 
@@ -72,24 +75,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       }
 
-      if (storedVerified === "true") {
-        setIsVerified(true);
-      }
+      setIsVerified(storedVerified === "true");
     }
+
+    setAuthRestored(true);
   }, []);
 
   // ============================================================
-  // CONFIGURATION DU TOKEN + RÉCUPÉRATION DE /ME
+  // VALIDATION DE LA SESSION AUPRÈS DU BACKEND
   // ============================================================
   useEffect(() => {
+    if (!authRestored) return;
+
     if (token) {
       api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      fetchUser();
+      setIsAuthReady(false);
+
+      fetchUser().finally(() => {
+        setIsAuthReady(true);
+      });
     } else {
       delete api.defaults.headers.common["Authorization"];
       setUser(null);
+      setIsAuthReady(true);
     }
-  }, [token]);
+  }, [token, authRestored]);
 
   // ============================================================
   // RÉCUPÉRATION DES INFORMATIONS ACTUELLES DE L'UTILISATEUR
@@ -201,6 +211,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         logout,
         isVerified,
         isAuthenticated,
+        isAuthReady,
       }}
     >
       {children}

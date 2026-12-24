@@ -31,7 +31,6 @@ const CarteQRCode: React.FC<Props> = ({
         bgColor="#FFFFFF"
         fgColor="#000000"
         level="H"
-        includeMargin
       />
       <span className="text-[8px] font-black tracking-wide text-slate-800">
         VÉRIFICATION CODE

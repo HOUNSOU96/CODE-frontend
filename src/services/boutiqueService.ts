@@ -20,6 +20,57 @@ export const boutiqueApi = {
   }) => api.post(`${BASE}/recharges/request`, data),
 
   professions: () => api.get(`${BASE}/businesses/professions`),
+  professionFamilies: () =>
+    api.get(`${BASE}/businesses/profession-families`),
+
+  // Administration du catalogue officiel des métiers et de ses familles.
+  adminProfessionFamilies: () =>
+    api.get(`${BASE}/businesses/admin/profession-families`),
+
+  adminCreateProfessionFamily: (data: {
+    name: string;
+    description?: string;
+    sort_order?: number;
+  }) =>
+    api.post(`${BASE}/businesses/admin/profession-families`, data),
+
+  adminUpdateProfessionFamily: (
+    familyId: number,
+    data: {
+      name?: string;
+      description?: string;
+      sort_order?: number;
+      is_active?: boolean;
+    }
+  ) =>
+    api.patch(
+      `${BASE}/businesses/admin/profession-families/${familyId}`,
+      data
+    ),
+
+  adminProfessions: () =>
+    api.get(`${BASE}/businesses/admin/professions`),
+
+  adminCreateProfession: (data: {
+    name: string;
+    description?: string;
+    family_id: number;
+  }) =>
+    api.post(`${BASE}/businesses/admin/professions`, data),
+
+  adminUpdateProfession: (
+    professionId: number,
+    data: {
+      name?: string;
+      description?: string;
+      family_id?: number;
+      is_active?: boolean;
+    }
+  ) =>
+    api.patch(
+      `${BASE}/businesses/admin/professions/${professionId}`,
+      data
+    ),
   businesses: (profession?: string, city?: string) =>
     api.get(`${BASE}/businesses`, { params: { profession, city } }),
   business: (slug: string) =>
@@ -97,6 +148,16 @@ export const boutiqueApi = {
     api.get(`${BASE}/mise-en-relation/demande/${requestId}/coordonnees`),
   setBusinessFeeCoverage: (businessId: number, enabled: boolean) =>
     api.put(`${BASE}/mise-en-relation/entreprise/${businessId}/prise-en-charge`, { enabled }),
+
+  // CODE Communication : conversations issues des mises en relation payées.
+  communicationOpen: (requestId: number) =>
+    api.post(`/api/communication/conversations/${requestId}`),
+  communicationConversations: () =>
+    api.get(`/api/communication/conversations`),
+  communicationMessages: (conversationId: number) =>
+    api.get(`/api/communication/conversations/${conversationId}/messages`),
+  communicationSendMessage: (conversationId: number, content: string) =>
+    api.post(`/api/communication/conversations/${conversationId}/messages`, { content }),
 
   // Musique d'ambiance des entreprises : catalogue, playlist et historique.
   musicPrice: () =>

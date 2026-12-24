@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, ShieldX, RefreshCw, CreditCard } from "lucide-react";
 import api from "@/utils/axios";
 
@@ -15,6 +15,8 @@ type VerificationResult = {
     firstname?: string;
   };
   business?: {
+    id?: number;
+    slug?: string;
     name?: string;
     profession?: string;
     city?: string;
@@ -39,6 +41,8 @@ const VerificationCarte: React.FC = () => {
     type: string;
     cardNumber: string;
   }>();
+
+  const navigate = useNavigate();
 
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,6 +91,43 @@ const VerificationCarte: React.FC = () => {
       cancelled = true;
     };
   }, [type, cardNumber]);
+
+  // Après vérification, retour obligatoire par l'accueil CODE.
+  // Les cartes professionnelles et clients ouvrent ensuite
+  // la vitrine publique de leur entreprise.
+  // Une carte personnelle utilise uniquement la session du visiteur.
+
+  useEffect(() => {
+    if (!result?.verified) return;
+
+    let destination:
+      | { type: "personal" }
+      | { type: "business"; slug: string }
+      | null = null;
+
+    if (type === "personal") {
+      destination = { type: "personal" };
+    } else if (
+      (type === "business" || type === "customer") &&
+      result.business?.slug
+    ) {
+      destination = {
+        type: "business",
+        slug: result.business.slug,
+      };
+    }
+
+    if (!destination) return;
+
+    const timer = window.setTimeout(() => {
+      navigate("/", {
+        replace: true,
+        state: { qrFlow: destination },
+      });
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [result, type, navigate]);
 
   const holderName = result?.holder
     ? `${result.holder.firstname || ""} ${result.holder.name || ""}`.trim()

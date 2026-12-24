@@ -1,9 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useAuth } from '@/context/AuthContext';
 
 const Page1: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const {
+    user,
+    isAuthenticated,
+    isVerified,
+    isAuthReady,
+  } = useAuth();
+
+  const navigationState = location.state as {
+    qrFlow?: {
+      type: "personal" | "business";
+      slug?: string;
+    };
+  } | null;
+
+  const qrFlow = navigationState?.qrFlow;
 
   const [shine, setShine] = useState(false);
   const [rebound, setRebound] = useState(false);
@@ -11,13 +29,73 @@ const Page1: React.FC = () => {
   const [confetti, setConfetti] = useState(false);
   const [vibrate, setVibrate] = useState(false);
 
+  // ============================================================
+  // NAVIGATION APRÈS SCAN D'UN QR CODE
+  // ============================================================
   useEffect(() => {
-    const timer = setTimeout(() => {
-      navigate('/login');
-    }, 20000);
+    // Pour une carte personnelle, attendre la validation
+    // complète de la session du visiteur.
+    if (qrFlow?.type === "personal" && !isAuthReady) {
+      return;
+    }
 
-    return () => clearTimeout(timer);
-  }, [navigate]);
+    const timer = window.setTimeout(() => {
+      if (
+        qrFlow?.type === "business" &&
+        qrFlow.slug
+      ) {
+        navigate(
+          `/entreprise/${encodeURIComponent(qrFlow.slug)}`,
+          { replace: true }
+        );
+        return;
+      }
+
+      if (qrFlow?.type === "personal") {
+        if (
+          !isAuthenticated ||
+          !user ||
+          (!isVerified && user.is_admin !== true)
+        ) {
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        // Même logique de destination que la connexion habituelle.
+        if (
+          user.enseignant &&
+          user.enseignant_actif &&
+          !user.teacher_profile_validated
+        ) {
+          navigate("/enseignant/profil", { replace: true });
+        } else if (
+          user.enseignant &&
+          user.enseignant_actif
+        ) {
+          navigate("/enseignant", { replace: true });
+        } else if (user.is_admin === true) {
+          navigate("/liste-inscrits", { replace: true });
+        } else {
+          navigate("/page2", { replace: true });
+        }
+
+        return;
+      }
+
+      // Comportement historique pour les visiteurs ordinaires.
+      navigate("/login");
+    }, qrFlow ? 9000 : 20000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    navigate,
+    qrFlow?.type,
+    qrFlow?.slug,
+    isAuthReady,
+    isAuthenticated,
+    isVerified,
+    user,
+  ]);
 
   /* ============================================================
    * CONFETTIS

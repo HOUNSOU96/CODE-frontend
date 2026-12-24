@@ -20,6 +20,7 @@
     "autoprefixer": "^10.4.21",
     "axios": "^1.9.0",
     "framer-motion": "^12.23.3",
+    "html2canvas": "^1.4.1",
     "jspdf": "^3.0.3",
     "lucide-react": "^0.525.0",
     "pdfjs-dist": "^5.6.205",
