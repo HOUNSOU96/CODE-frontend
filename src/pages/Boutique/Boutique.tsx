@@ -5,7 +5,8 @@ import html2canvas from "html2canvas";
 import {
   Store, Search, Wallet, CreditCard, Building2, Package, Download, Loader2,
   RefreshCw, Plus, MapPin, Phone, Mail, ArrowLeft,
-  ShoppingBag, Clock, CheckCircle2, XCircle, Upload, ShieldCheck,
+  ShoppingBag, Clock, CheckCircle2, XCircle, Upload, ShieldCheck, X,
+  Briefcase, ChevronRight,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import boutiqueApi from "@/services/boutiqueService";
@@ -13,6 +14,7 @@ import { useCurrency } from "@/services/currencyService";
 import "./boutique-premium.css";
 import MusicModule from "./MusicModule";
 import CarteQRCode from "@/components/boutique/CarteQRCode";
+import VisualCard, { type Card } from "@/components/boutique/VisualCard";
 
 type Profession = {
   id: number;
@@ -49,16 +51,6 @@ type Product = {
 type WalletData = {
   balance: string; currency: string; symbol: string; status: string;
 };
-type Card = {
-  id: number;
-  card_number?: string;
-  status: string;
-  business_name?: string;
-  business_id?: number;
-  profession?: string;
-  requested_at?: string;
-  validated_at?: string;
-};
 
 
 const statusLabel: Record<string, string> = {
@@ -78,471 +70,7 @@ const statusColor: Record<string, string> = {
 };
 
 
-const VisualCard: React.FC<{
-  card: Card;
-  holderName: string;
-  kind: "personnelle" | "client" | "professionnelle";
-}> = ({ card, holderName, kind }) => {
-  const [flipped, setFlipped] = useState(false);
-  const [exporting, setExporting] = useState(false);
 
-  const frontExportRef = useRef<HTMLDivElement>(null);
-  const backExportRef = useRef<HTMLDivElement>(null);
-
-  const label = statusLabel[card.status] || card.status;
-  const color = statusColor[card.status] || "bg-slate-100 text-slate-700";
-
-  const downloadCard = async () => {
-    if (!frontExportRef.current || !backExportRef.current || exporting) return;
-
-    setExporting(true);
-
-    try {
-      await document.fonts.ready;
-
-      const options = {
-        scale: 3,
-        useCORS: true,
-        backgroundColor: "#ffffff",
-        logging: false,
-      };
-
-      const frontCanvas = await html2canvas(frontExportRef.current, options);
-      const backCanvas = await html2canvas(backExportRef.current, options);
-
-      const pdf = new jsPDF({
-        orientation: "landscape",
-        unit: "mm",
-        format: [85.6, 42.8],
-        compress: true,
-      });
-
-      pdf.addImage(
-        frontCanvas.toDataURL("image/png"),
-        "PNG", 0, 0, 85.6, 42.8
-      );
-
-      pdf.addPage([85.6, 42.8], "landscape");
-
-      pdf.addImage(
-        backCanvas.toDataURL("image/png"),
-        "PNG", 0, 0, 85.6, 42.8
-      );
-
-      const safeName = (holderName || "Titulaire")
-        .normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "")
-        .replace(/[^a-zA-Z0-9_-]/g, "_");
-
-      const typeName = kind === "personnelle"
-        ? "personnelle"
-        : kind === "client"
-          ? "client"
-          : "professionnelle";
-
-      const number = card.card_number || "sans-numero";
-
-      pdf.save(`CODE-Carte-${typeName}-${safeName}-${number}.pdf`);
-    } catch (error) {
-      console.error("Erreur téléchargement carte :", error);
-      window.alert(
-        "Impossible de télécharger la carte. Veuillez réessayer."
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  return (
-    <div className="mx-auto mb-6 w-full max-w-[440px]">
-      <div
-        className="relative aspect-[2/1] w-full"
-        style={{ perspective: "1200px" }}
-      >
-        <div
-          className="absolute inset-0 transition-transform duration-700"
-          style={{
-            transformStyle: "preserve-3d",
-            transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
-          }}
-        >
-          {/* RECTO */}
-          <div
-            className="absolute inset-0 overflow-hidden rounded-2xl bg-white shadow-xl"
-            style={{ backfaceVisibility: "hidden" }}
-          >
-            <img
-              src="/images/recto.png"
-              alt="Carte CODE"
-              className="h-full w-full object-fill"
-            />
-            <div className="absolute bottom-2 left-3 rounded-lg bg-black/60 px-3 py-1 text-xs font-bold text-white">
-              {card.card_number || "NUMÉRO EN ATTENTE"}
-            </div>
-          </div>
-
-          {/* VERSO PREMIUM */}
-          <div
-            className="absolute inset-0 overflow-hidden rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-[#071525] via-[#102c3a] to-[#064e3b] p-3 text-white shadow-2xl sm:p-4"
-            style={{
-              backfaceVisibility: "hidden",
-              transform: "rotateY(180deg)",
-            }}
-          >
-            {/* Décoration de fond */}
-            <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full border border-emerald-300/10" />
-            <div className="pointer-events-none absolute -right-6 -top-10 h-28 w-28 rounded-full border border-emerald-300/10" />
-            <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-emerald-400/5 blur-2xl" />
-
-            <div className="relative z-10 flex h-full flex-col justify-between">
-              {/* En-tête */}
-              <div className="flex items-center justify-between border-b border-white/15 pb-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-400/10">
-                    <ShieldCheck size={19} className="text-emerald-300" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-black tracking-[0.22em] text-white">
-                      CODE
-                    </p>
-                    <p className="text-[8px] font-medium tracking-[0.18em] text-emerald-200/70">
-                      IDENTITÉ NUMÉRIQUE
-                    </p>
-                  </div>
-                </div>
-
-                <span className="rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-emerald-200 sm:text-[9px]">
-                  {kind === "personnelle"
-                    ? "Carte personnelle"
-                    : kind === "client"
-                      ? "Carte client"
-                      : "Carte professionnelle"}
-                </span>
-              </div>
-
-              {/* Informations du titulaire */}
-              <div className="relative z-10 min-w-0 py-2">
-                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                  Titulaire de la carte
-                </p>
-                <p className="mt-1 truncate text-base font-extrabold tracking-wide text-white sm:text-lg">
-                  {holderName || "Titulaire CODE"}
-                </p>
-
-                {(kind === "client" || kind === "professionnelle") && (
-                  <div className="mt-2">
-                    <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                      {kind === "client" ? "Entreprise associée" : "Entreprise"}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs font-semibold text-emerald-200 sm:text-sm">
-                      {card.business_name || "Entreprise"}
-                    </p>
-                    {kind === "professionnelle" && card.profession && (
-                      <p className="mt-0.5 truncate text-[10px] text-slate-300">
-                        {card.profession}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Pied de carte et QR code */}
-              <div className="flex items-end justify-between gap-2 border-t border-white/15 pt-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                    Numéro de carte
-                  </p>
-                  <p className="mt-1 truncate text-xs font-black tracking-wider text-white sm:text-sm">
-                    {card.card_number || "En attente d'attribution"}
-                  </p>
-
-                  <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[8px] font-bold ${color}`}>
-                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                    {label}
-                  </span>
-
-                  <p className="mt-1.5 text-[7px] font-medium tracking-wide text-slate-400">
-                    CARTE OFFICIELLE • CODE
-                  </p>
-                </div>
-
-                {card.card_number && (
-                  <div className="shrink-0 rounded-xl bg-white p-1 shadow-lg shadow-black/20">
-                    <CarteQRCode
-                      cardNumber={card.card_number}
-                      cardType={
-                        kind === "personnelle"
-                          ? "personal"
-                          : kind === "client"
-                            ? "customer"
-                            : "business"
-                      }
-                      size={64}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ZONE D'EXPORTATION : RECTO ET VERSO */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          left: "-12000px",
-          top: 0,
-          width: "1200px",
-          zIndex: -1,
-          pointerEvents: "none",
-        }}
-      >
-        {/* RECTO */}
-        <div
-          ref={frontExportRef}
-          style={{
-            position: "relative",
-            width: "1200px",
-            height: "600px",
-            overflow: "hidden",
-            background: "#ffffff",
-          }}
-        >
-          <img
-            src="/images/recto.png"
-            crossOrigin="anonymous"
-            alt=""
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "fill",
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              bottom: "24px",
-              left: "35px",
-              padding: "12px 24px",
-              borderRadius: "12px",
-              background: "rgba(0,0,0,0.72)",
-              color: "#ffffff",
-              fontSize: "30px",
-              fontWeight: 800,
-            }}
-          >
-            {card.card_number || "NUMÉRO EN ATTENTE"}
-          </div>
-        </div>
-
-        {/* VERSO */}
-        <div
-          ref={backExportRef}
-          style={{
-            position: "relative",
-            width: "1200px",
-            height: "600px",
-            overflow: "hidden",
-            boxSizing: "border-box",
-            padding: "42px",
-            background: "linear-gradient(135deg,#071525,#102c3a,#064e3b)",
-            color: "#ffffff",
-            fontFamily: "Arial,sans-serif",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            border: "3px solid #10b981",
-            borderRadius: "32px",
-          }}
-        >
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            borderBottom: "2px solid rgba(255,255,255,0.2)",
-            paddingBottom: "25px",
-          }}>
-            <div>
-              <div style={{
-                fontSize: "48px",
-                fontWeight: 900,
-                letterSpacing: "12px",
-              }}>
-                CODE
-              </div>
-              <div style={{
-                fontSize: "17px",
-                color: "#a7f3d0",
-                letterSpacing: "5px",
-              }}>
-                IDENTITÉ NUMÉRIQUE
-              </div>
-            </div>
-
-            <div style={{
-              padding: "15px 24px",
-              border: "1px solid #6ee7b7",
-              borderRadius: "20px",
-              color: "#a7f3d0",
-              fontSize: "22px",
-              fontWeight: 800,
-            }}>
-              {kind === "personnelle"
-                ? "CARTE PERSONNELLE"
-                : kind === "client"
-                  ? "CARTE CLIENT"
-                  : "CARTE PROFESSIONNELLE"}
-            </div>
-          </div>
-
-          <div>
-            <div style={{
-              fontSize: "17px",
-              color: "#94a3b8",
-              letterSpacing: "4px",
-            }}>
-              TITULAIRE DE LA CARTE
-            </div>
-
-            <div style={{
-              marginTop: "15px",
-              fontSize: "42px",
-              fontWeight: 900,
-            }}>
-              {holderName || "Titulaire CODE"}
-            </div>
-
-            {(kind === "client" || kind === "professionnelle") && (
-              <div style={{ marginTop: "20px" }}>
-                <div style={{
-                  fontSize: "17px",
-                  color: "#94a3b8",
-                }}>
-                  {kind === "client"
-                    ? "ENTREPRISE ASSOCIÉE"
-                    : "ENTREPRISE"}
-                </div>
-                <div style={{
-                  marginTop: "8px",
-                  fontSize: "28px",
-                  fontWeight: 700,
-                  color: "#a7f3d0",
-                }}>
-                  {card.business_name || "Entreprise"}
-                </div>
-                {kind === "professionnelle" && card.profession && (
-                  <div style={{
-                    marginTop: "8px",
-                    fontSize: "21px",
-                    color: "#cbd5e1",
-                  }}>
-                    {card.profession}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-end",
-            borderTop: "2px solid rgba(255,255,255,0.2)",
-            paddingTop: "18px",
-          }}>
-            <div>
-              <div style={{
-                fontSize: "17px",
-                color: "#94a3b8",
-              }}>
-                NUMÉRO DE CARTE
-              </div>
-              <div style={{
-                marginTop: "10px",
-                fontSize: "28px",
-                fontWeight: 900,
-              }}>
-                {card.card_number || "En attente d'attribution"}
-              </div>
-              <div style={{
-                marginTop: "15px",
-                fontSize: "17px",
-                color: "#a7f3d0",
-              }}>
-                STATUT : {label.toUpperCase()}
-              </div>
-              <div style={{
-                marginTop: "12px",
-                fontSize: "15px",
-                color: "#94a3b8",
-                letterSpacing: "3px",
-              }}>
-                CARTE OFFICIELLE • CODE
-              </div>
-            </div>
-
-            {card.card_number && (
-              <div style={{
-                background: "#ffffff",
-                padding: "10px",
-                borderRadius: "15px",
-              }}>
-                <CarteQRCode
-                  cardNumber={card.card_number}
-                  cardType={
-                    kind === "personnelle"
-                      ? "personal"
-                      : kind === "client"
-                        ? "customer"
-                        : "business"
-                  }
-                  size={190}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ACTIONS DE LA CARTE */}
-      <button
-        type="button"
-        onClick={() => setFlipped((value) => !value)}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-700/30 bg-white px-4 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
-      >
-        <RefreshCw size={16} />
-        {flipped ? "Voir le recto" : "Voir le verso"}
-      </button>
-
-      <button
-        type="button"
-        onClick={downloadCard}
-        disabled={exporting}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
-      >
-        {exporting ? (
-          <>
-            <Loader2 size={19} className="animate-spin" />
-            Préparation du PDF...
-          </>
-        ) : (
-          <>
-            <Download size={19} />
-            Télécharger ma carte (PDF)
-          </>
-        )}
-      </button>
-
-      <p className="mt-2 text-center text-xs text-slate-500">
-        PDF haute résolution • Recto et verso
-      </p>
-    </div>
-  );
-};
 
 const Boutique: React.FC = () => {
   const navigate = useNavigate();
@@ -578,6 +106,8 @@ const Boutique: React.FC = () => {
   const [recharges, setRecharges] = useState<any[]>([]);
   const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
   const [selectedProfession, setSelectedProfession] = useState("");
+  const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
+  const [professionSearch, setProfessionSearch] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -1532,6 +1062,29 @@ const Boutique: React.FC = () => {
       .includes(search.toLowerCase())
   );
 
+  const selectedFamily = professionFamilies.find(
+    (family) => family.id === selectedFamilyId
+  );
+
+  const selectedProfessionData = professions.find(
+    (profession) => profession.profession === selectedProfession
+  );
+
+  const familyProfessions = professions
+    .filter((profession) => profession.family_id === selectedFamilyId)
+    .filter((profession) =>
+      `${profession.profession} ${profession.description || ""}`
+        .toLowerCase()
+        .includes(professionSearch.toLowerCase())
+    )
+    .sort((a, b) => a.profession.localeCompare(b.profession, "fr"));
+
+  const visibleFamilies = professionFamilies
+    .filter((family) =>
+      professions.some((profession) => profession.family_id === family.id)
+    )
+    .sort((a, b) => a.sort_order - b.sort_order);
+
   const tabs = [
     ["catalogue", "Catalogue", Store],
     ["wallet", "Portefeuille", Wallet],
@@ -1983,6 +1536,252 @@ const Boutique: React.FC = () => {
         {tab === "admin" && isAdmin && <MusicModule isAdmin preferredCurrency={user?.preferred_currency || "XOF"} />}
 
         {tab === "catalogue" && !selectedBusiness && (
+          <section className="bp-catalogue">
+            <div className="bp-catalogue-stats">
+              <article className="bp-catalogue-stat">
+                <span className="bp-catalogue-stat-icon"><Store size={21} /></span>
+                <div>
+                  <p>Métiers référencés</p>
+                  <strong>{professions.length}</strong>
+                </div>
+              </article>
+              <article className="bp-catalogue-stat">
+                <span className="bp-catalogue-stat-icon"><Building2 size={21} /></span>
+                <div>
+                  <p>Entreprises visibles</p>
+                  <strong>{businesses.length}</strong>
+                </div>
+              </article>
+              <article className="bp-catalogue-stat bp-catalogue-stat-highlight">
+                <span className="bp-catalogue-stat-icon"><ShoppingBag size={21} /></span>
+                <div>
+                  <p>Familles de métiers</p>
+                  <strong>{visibleFamilies.length}</strong>
+                </div>
+              </article>
+            </div>
+
+            {!selectedFamilyId ? (
+              <>
+                <div className="bp-catalogue-heading">
+                  <div>
+                    <span className="bp-catalogue-eyebrow">UN UNIVERS DE SAVOIR-FAIRE</span>
+                    <h2>Explorez nos domaines d’activité</h2>
+                    <p>Choisissez une famille pour découvrir les métiers et les professionnels qui la composent.</p>
+                  </div>
+                  <span className="bp-catalogue-heading-count">
+                    {visibleFamilies.length} familles
+                  </span>
+                </div>
+
+                {visibleFamilies.length === 0 ? (
+                  <div className="bp-catalogue-empty">
+                    Aucun métier n’est actuellement disponible.
+                  </div>
+                ) : (
+                  <div className="bp-family-grid">
+                    {visibleFamilies.map((family, index) => {
+                      const count = professions.filter(
+                        (profession) => profession.family_id === family.id
+                      ).length;
+
+                      return (
+                        <button
+                          type="button"
+                          key={family.id}
+                          onClick={() => {
+                            setSelectedFamilyId(family.id);
+                            setSelectedProfession("");
+                            setProfessionSearch("");
+                            setSearch("");
+                          }}
+                          className="bp-family-card"
+                          style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
+                        >
+                          <span className="bp-family-card-top">
+                            <span className="bp-family-icon"><Briefcase size={23} /></span>
+                            <span className="bp-family-arrow"><ArrowLeft size={17} /></span>
+                          </span>
+                          <span className="bp-family-name">{family.name}</span>
+                          <span className="bp-family-description">
+                            {family.description || "Découvrez les métiers et les entreprises de ce domaine."}
+                          </span>
+                          <span className="bp-family-footer">
+                            <span>{count} métier{count > 1 ? "s" : ""}</span>
+                            <span className="bp-family-discover">Découvrir <span>→</span></span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : !selectedProfession ? (
+              <>
+                <div className="bp-catalogue-breadcrumb">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedFamilyId(null);
+                      setProfessionSearch("");
+                    }}
+                  >
+                    <ArrowLeft size={17} /> Toutes les familles
+                  </button>
+                  <span>/</span>
+                  <strong>{selectedFamily?.name || "Métiers"}</strong>
+                </div>
+
+                <div className="bp-catalogue-heading">
+                  <div>
+                    <span className="bp-catalogue-eyebrow">FAMILLE DE MÉTIERS</span>
+                    <h2>{selectedFamily?.name || "Découvrez les métiers"}</h2>
+                    <p>{selectedFamily?.description || "Sélectionnez un métier pour découvrir les entreprises correspondantes."}</p>
+                  </div>
+                  <span className="bp-catalogue-heading-count">
+                    {professions.filter((p) => p.family_id === selectedFamilyId).length} métiers
+                  </span>
+                </div>
+
+                <div className="bp-profession-search">
+                  <Search size={19} />
+                  <input
+                    value={professionSearch}
+                    onChange={(event) => setProfessionSearch(event.target.value)}
+                    placeholder="Rechercher un métier dans cette famille..."
+                    aria-label="Rechercher un métier"
+                  />
+                  {professionSearch && (
+                    <button type="button" onClick={() => setProfessionSearch("")} aria-label="Effacer la recherche">
+                      <X size={17} />
+                    </button>
+                  )}
+                </div>
+
+                {familyProfessions.length === 0 ? (
+                  <div className="bp-catalogue-empty">
+                    Aucun métier ne correspond à cette recherche.
+                  </div>
+                ) : (
+                  <div className="bp-profession-grid">
+                    {familyProfessions.map((profession) => (
+                      <button
+                        type="button"
+                        key={profession.id}
+                        onClick={() => {
+                          setSelectedProfession(profession.profession);
+                          setSearch("");
+                        }}
+                        className="bp-profession-card"
+                      >
+                        <span className="bp-profession-icon"><Briefcase size={20} /></span>
+                        <span className="bp-profession-content">
+                          <strong>{profession.profession}</strong>
+                          <small>{profession.business_count} entreprise{profession.business_count > 1 ? "s" : ""}</small>
+                        </span>
+                        <ChevronRight size={19} className="bp-profession-chevron" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="bp-catalogue-breadcrumb">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedProfession("");
+                      setSearch("");
+                    }}
+                  >
+                    <ArrowLeft size={17} /> {selectedFamily?.name || "Métiers"}
+                  </button>
+                  <span>/</span>
+                  <strong>{selectedProfession}</strong>
+                </div>
+
+                <div className="bp-catalogue-heading">
+                  <div>
+                    <span className="bp-catalogue-eyebrow">PROFESSION SÉLECTIONNÉE</span>
+                    <h2>{selectedProfession}</h2>
+                    <p>Découvrez les entreprises qui exercent ce métier et accédez à leurs vitrines.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="bp-catalogue-change"
+                    onClick={() => {
+                      setSelectedProfession("");
+                      setSelectedFamilyId(null);
+                      setSearch("");
+                      setProfessionSearch("");
+                    }}
+                  >
+                    Changer de famille
+                  </button>
+                </div>
+
+                <div className="bp-business-search">
+                  <Search size={19} />
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Rechercher une entreprise ou une ville..."
+                    aria-label="Rechercher une entreprise ou une ville"
+                  />
+                  {search && (
+                    <button type="button" onClick={() => setSearch("")} aria-label="Effacer la recherche">
+                      <X size={17} />
+                    </button>
+                  )}
+                </div>
+
+                {filteredBusinesses.length === 0 ? (
+                  <div className="bp-catalogue-empty">
+                    <Store size={34} />
+                    <strong>Aucune entreprise disponible</strong>
+                    <span>
+                      {search
+                        ? "Aucun résultat ne correspond à votre recherche."
+                        : "Aucune entreprise n’est encore visible pour ce métier."}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredBusinesses.map((business) => (
+                      <button
+                        type="button"
+                        key={business.id}
+                        onClick={() => openBusiness(business)}
+                        className="overflow-hidden rounded-2xl bg-white text-left shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:bg-slate-900"
+                      >
+                        <div className="flex h-36 items-center justify-center bg-gradient-to-br from-emerald-100 to-cyan-100 dark:from-emerald-950 dark:to-cyan-950">
+                          {business.logo_url ? (
+                            <img src={business.logo_url} alt={business.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <Store size={48} className="text-emerald-700" />
+                          )}
+                        </div>
+                        <div className="p-5">
+                          <span className="text-xs font-bold uppercase text-emerald-700">{business.profession}</span>
+                          <h3 className="mt-1 text-lg font-bold">{business.name}</h3>
+                          <p className="mt-2 line-clamp-2 text-sm text-slate-500">
+                            {business.description || "Découvrez cette entreprise et ses produits."}
+                          </p>
+                          <p className="mt-4 flex items-center gap-1 text-xs text-slate-500">
+                            <MapPin size={14} /> {business.city || business.country || "Bénin"}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        {tab === "catalogue" && selectedBusiness && (
           <section>
             <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-900">

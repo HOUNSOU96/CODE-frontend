@@ -24,7 +24,7 @@ const CarteQRCode: React.FC<Props> = ({
   if (!cardNumber) return null;
 
   return (
-    <div className="inline-flex flex-col items-center gap-1 rounded-lg bg-white p-2 shadow-md">
+    <div data-card-qr className="inline-flex flex-col items-center gap-1 rounded-lg bg-white p-2 shadow-md">
       <QRCode
         value={cardVerificationUrl(cardType, cardNumber)}
         size={size}

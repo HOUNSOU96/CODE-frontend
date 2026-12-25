@@ -469,3 +469,525 @@
     animation-duration: .01ms !important;
   }
 }
+
+
+/* =========================================================
+   CATALOGUE PROGRESSIF — FAMILLES, MÉTIERS, ENTREPRISES
+   Styles isolés à la Boutique CODE.
+   ========================================================= */
+
+.boutique-premium .bp-catalogue {
+  min-width: 0;
+}
+
+.bp-catalogue-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 34px;
+}
+
+.bp-catalogue-stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid rgba(201,164,92,.23);
+  border-radius: 19px;
+  background: rgba(255,254,250,.88);
+  box-shadow: 0 8px 24px rgba(30,48,38,.045);
+}
+
+.bp-catalogue-stat-icon,
+.bp-family-icon,
+.bp-profession-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #f2dfad;
+  background: linear-gradient(145deg, #064737, #0b7052);
+  box-shadow: 0 6px 15px rgba(7,91,70,.17);
+}
+
+.bp-catalogue-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.bp-catalogue-stat p {
+  margin: 0 0 3px;
+  color: #718078;
+  font-size: .78rem;
+}
+
+.bp-catalogue-stat strong {
+  color: #075b46;
+  font-size: 1.55rem;
+  font-weight: 900;
+}
+
+.bp-catalogue-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 8px 0 22px;
+}
+
+.bp-catalogue-eyebrow {
+  display: inline-block;
+  margin-bottom: 7px;
+  color: #a27e3e;
+  font-size: .68rem;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+
+.bp-catalogue-heading h2 {
+  margin: 0;
+  color: #123f32;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  font-weight: 900;
+  letter-spacing: -.045em;
+}
+
+.bp-catalogue-heading p {
+  max-width: 650px;
+  margin: 7px 0 0;
+  color: #718078;
+  font-size: .92rem;
+  line-height: 1.65;
+}
+
+.bp-catalogue-heading-count {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border: 1px solid rgba(201,164,92,.4);
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #80612d;
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.bp-family-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bp-family-card {
+  display: flex;
+  min-width: 0;
+  min-height: 218px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 19px;
+  border: 1px solid rgba(201,164,92,.25);
+  border-radius: 21px;
+  background: linear-gradient(150deg, #fffefa 0%, #ffffff 62%, #f8f5eb 100%);
+  color: #20372c;
+  text-align: left;
+  box-shadow: 0 8px 25px rgba(30,48,38,.055);
+  animation: bp-card-enter .35s ease both;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+
+.bp-family-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(201,164,92,.75);
+  box-shadow: 0 17px 35px rgba(30,48,38,.11);
+}
+
+.bp-family-card:focus-visible,
+.bp-profession-card:focus-visible {
+  outline: 3px solid rgba(201,164,92,.55);
+  outline-offset: 3px;
+}
+
+.bp-family-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.bp-family-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+}
+
+.bp-family-arrow {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  transform: rotate(180deg);
+  border: 1px solid rgba(201,164,92,.28);
+  border-radius: 50%;
+  color: #98743a;
+  transition: background .2s ease, color .2s ease;
+}
+
+.bp-family-card:hover .bp-family-arrow {
+  background: #075b46;
+  color: #fff;
+}
+
+.bp-family-name {
+  color: #173d30;
+  font-size: 1.02rem;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.bp-family-description {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 42px;
+  margin-top: 7px;
+  color: #78857d;
+  font-size: .79rem;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.bp-family-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 15px;
+  color: #8a7958;
+  font-size: .73rem;
+  font-weight: 800;
+}
+
+.bp-family-discover {
+  color: #075b46;
+}
+
+.bp-family-discover span {
+  color: #b28b49;
+  font-size: 1rem;
+}
+
+.bp-catalogue-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+  color: #9a9e96;
+  font-size: .83rem;
+}
+
+.bp-catalogue-breadcrumb button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(201,164,92,.3);
+  border-radius: 12px;
+  background: #fffefa;
+  color: #075b46;
+  font-weight: 800;
+}
+
+.bp-catalogue-breadcrumb strong {
+  color: #173d30;
+}
+
+.bp-profession-search,
+.bp-business-search {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 20px;
+  padding: 0 16px;
+  border: 1px solid rgba(201,164,92,.27);
+  border-radius: 15px;
+  background: #fffefa;
+  color: #9a8a68;
+  box-shadow: 0 5px 18px rgba(30,48,38,.035);
+}
+
+.bp-profession-search input,
+.bp-business-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #20372c;
+}
+
+.bp-profession-search button,
+.bp-business-search button {
+  display: grid;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  color: #718078;
+}
+
+.bp-profession-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bp-profession-card {
+  display: flex;
+  min-width: 0;
+  min-height: 82px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(201,164,92,.23);
+  border-radius: 17px;
+  background: #fffefa;
+  text-align: left;
+  box-shadow: 0 5px 18px rgba(30,48,38,.04);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.bp-profession-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(201,164,92,.7);
+  box-shadow: 0 10px 24px rgba(30,48,38,.08);
+}
+
+.bp-profession-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.bp-profession-content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bp-profession-content strong {
+  overflow-wrap: anywhere;
+  color: #173d30;
+  font-size: .87rem;
+  font-weight: 850;
+}
+
+.bp-profession-content small {
+  color: #849087;
+  font-size: .72rem;
+}
+
+.bp-profession-chevron {
+  flex: 0 0 auto;
+  color: #b28b49;
+}
+
+.bp-catalogue-change {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 1px solid rgba(201,164,92,.4);
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #075b46;
+  font-size: .8rem;
+  font-weight: 800;
+}
+
+.bp-catalogue-empty {
+  display: flex;
+  min-height: 170px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 28px;
+  border: 1px dashed rgba(201,164,92,.5);
+  border-radius: 20px;
+  background: rgba(255,254,250,.75);
+  color: #829087;
+  text-align: center;
+}
+
+.bp-catalogue-empty strong {
+  color: #173d30;
+}
+
+@keyframes bp-card-enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dark .bp-catalogue-stat,
+.dark .bp-family-card,
+.dark .bp-profession-card,
+.dark .bp-profession-search,
+.dark .bp-business-search,
+.dark .bp-catalogue-breadcrumb button,
+.dark .bp-catalogue-empty {
+  border-color: rgba(201,164,92,.2);
+  background: #14231e;
+  color: #e8eee8;
+}
+
+.dark .bp-family-name,
+.dark .bp-profession-content strong,
+.dark .bp-catalogue-breadcrumb strong,
+.dark .bp-catalogue-empty strong,
+.dark .bp-catalogue-heading h2 {
+  color: #e7d6a9;
+}
+
+.dark .bp-family-description,
+.dark .bp-catalogue-heading p,
+.dark .bp-profession-content small {
+  color: #a4b3a9;
+}
+
+.dark .bp-profession-search input,
+.dark .bp-business-search input {
+  color: #e8eee8;
+}
+
+.dark .bp-catalogue-heading-count,
+.dark .bp-catalogue-change {
+  border-color: rgba(201,164,92,.25);
+  background: #1c3027;
+  color: #f2dfad;
+}
+
+@media (max-width: 1024px) {
+  .bp-family-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bp-profession-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bp-catalogue-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-bottom: 27px;
+  }
+
+  .bp-catalogue-stat {
+    gap: 9px;
+    padding: 12px;
+    border-radius: 15px;
+  }
+
+  .bp-catalogue-stat:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .bp-catalogue-stat-icon {
+    width: 37px;
+    height: 37px;
+    border-radius: 12px;
+  }
+
+  .bp-catalogue-stat p {
+    font-size: .68rem;
+  }
+
+  .bp-catalogue-stat strong {
+    font-size: 1.25rem;
+  }
+
+  .bp-catalogue-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 17px;
+  }
+
+  .bp-catalogue-heading-count {
+    font-size: .7rem;
+  }
+
+  .bp-family-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .bp-family-card {
+    min-height: 195px;
+    padding: 14px;
+    border-radius: 17px;
+  }
+
+  .bp-family-card-top {
+    margin-bottom: 13px;
+  }
+
+  .bp-family-icon {
+    width: 41px;
+    height: 41px;
+    border-radius: 13px;
+  }
+
+  .bp-family-name {
+    font-size: .88rem;
+  }
+
+  .bp-family-description {
+    min-height: 48px;
+    font-size: .72rem;
+  }
+
+  .bp-family-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 12px;
+    font-size: .68rem;
+  }
+
+  .bp-profession-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .bp-profession-card {
+    min-height: 72px;
+    padding: 11px;
+  }
+
+  .bp-catalogue-change {
+    width: 100%;
+  }
+
+  .bp-catalogue-breadcrumb {
+    font-size: .75rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .bp-family-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bp-family-card {
+    min-height: 175px;
+  }
+}

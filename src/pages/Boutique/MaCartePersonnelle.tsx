@@ -3,14 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CreditCard, RefreshCw, ShieldCheck, Clock3 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import boutiqueApi from "@/services/boutiqueService";
-
-type Card = {
-  id: number;
-  card_number?: string;
-  status: string;
-  requested_at?: string;
-  validated_at?: string;
-};
+import VisualCard, { type Card } from "@/components/boutique/VisualCard";
 
 const MaCartePersonnelle: React.FC = () => {
   const navigate = useNavigate();
@@ -130,7 +123,16 @@ const MaCartePersonnelle: React.FC = () => {
               </div>
             ) : (
               <>
-                {cards.map((card) => (
+                {activeCards.map((card) => (
+                  <VisualCard
+                    key={card.id}
+                    card={card}
+                    kind="personnelle"
+                    holderName={`${user?.prenom || ""} ${user?.nom || ""}`.trim()}
+                  />
+                ))}
+
+                {cards.filter((card) => card.status !== "active").map((card) => (
                   <div
                     key={card.id}
                     className="rounded-2xl border border-slate-200 p-5 dark:border-slate-700"
@@ -139,9 +141,8 @@ const MaCartePersonnelle: React.FC = () => {
                       {card.status === "pending" ? (
                         <Clock3 className="text-amber-500" size={28} />
                       ) : (
-                        <ShieldCheck className="text-emerald-600" size={28} />
+                        <ShieldCheck className="text-slate-500" size={28} />
                       )}
-
                       <div>
                         <h2 className="font-bold text-slate-900 dark:text-white">
                           Carte personnelle
@@ -149,13 +150,14 @@ const MaCartePersonnelle: React.FC = () => {
                         <p className="text-sm text-slate-500">
                           {card.status === "pending"
                             ? "Demande en attente de validation"
-                            : card.status === "active"
-                              ? "Votre carte est active"
-                              : card.status}
+                            : card.status === "rejected"
+                              ? "Votre demande a été rejetée"
+                              : card.status === "blocked"
+                                ? "Cette carte est bloquée"
+                                : `Statut : ${card.status}`}
                         </p>
                       </div>
                     </div>
-
                     {card.card_number && (
                       <p className="mt-4 font-mono font-bold text-slate-700 dark:text-slate-200">
                         {card.card_number}
