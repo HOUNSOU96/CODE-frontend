@@ -84,6 +84,12 @@ const VisualCard: React.FC<{
   const downloadCard = async () => {
     if (!frontExportRef.current || !backExportRef.current || exporting) return;
 
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    // Préouvrir un onglet pendant le clic utilisateur pour les mobiles.
+    const mobileWindow = isMobile ? window.open("about:blank", "_blank") : null;
+
     setExporting(true);
 
     try {
@@ -123,17 +129,11 @@ const VisualCard: React.FC<{
         const qrImage = document.createElement("img");
         qrImage.src = qrDataUrl;
         qrImage.alt = "QR code de vérification CODE";
-        qrImage.width = 190;
-        qrImage.height = 190;
+        qrImage.width = 230;
+        qrImage.height = 230;
         qrImage.style.cssText =
-          "display:block;width:190px;height:190px;object-fit:contain";
+          "display:block;width:230px;height:230px;object-fit:fill";
         qrContainer.appendChild(qrImage);
-
-        const qrLabel = document.createElement("span");
-        qrLabel.textContent = "VÉRIFICATION CODE";
-        qrLabel.style.cssText =
-          "display:block;margin-top:4px;color:#064e3b;font:bold 11px Arial";
-        qrContainer.appendChild(qrLabel);
 
         await qrImage.decode();
 
@@ -239,8 +239,39 @@ const VisualCard: React.FC<{
 
       const number = card.card_number || "sans-numero";
 
-      pdf.save(`CODE-Carte-${typeName}-${safeName}-${number}.pdf`);
+      const fileName = `CODE-Carte-${typeName}-${safeName}-${number}.pdf`;
+
+      if (isMobile) {
+        // Produire un véritable fichier PDF Blob.
+        const pdfBlob = pdf.output("blob");
+        const pdfUrl = URL.createObjectURL(pdfBlob);
+
+        if (mobileWindow && !mobileWindow.closed) {
+          // Android/iOS : ouvrir le PDF dans un nouvel onglet.
+          mobileWindow.location.href = pdfUrl;
+        } else {
+          // Repli si le navigateur bloque les fenêtres.
+          const link = document.createElement("a");
+          link.href = pdfUrl;
+          link.download = fileName;
+          link.target = "_blank";
+          link.rel = "noopener";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        }
+
+        // Laisser le temps au lecteur PDF de charger le fichier.
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 120000);
+      } else {
+        // Ordinateurs : téléchargement classique.
+        pdf.save(fileName);
+      }
     } catch (error) {
+      if (mobileWindow && !mobileWindow.closed) {
+        mobileWindow.close();
+      }
+
       console.error("Erreur téléchargement carte :", error);
       window.alert(
         "Impossible de télécharger la carte. Veuillez réessayer."
@@ -609,14 +640,19 @@ const VisualCard: React.FC<{
             {card.card_number && (
               <div style={{
                 background: "#ffffff",
-                padding: "10px",
+                width: "230px",
+                height: "230px",
+                padding: "0",
                 borderRadius: "15px",
+                overflow: "hidden",
+                flexShrink: 0,
               }}>
                 <div
                   data-card-qr
                   style={{
-                    width: "210px",
-                    height: "210px",
+                    width: "230px",
+                    height: "230px",
+                    flexShrink: 0,
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
