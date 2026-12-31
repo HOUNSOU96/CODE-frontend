@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Music, Play, Pause, Volume2 } from "lucide-react";
 import api from "@/utils/axios";
+import { loadYouTubeApi } from "@/components/boutique/youtubeApi";
 
 type Track = {
   title: string;
@@ -40,36 +41,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
           requestAnimationFrame(() => resolve())
         );
 
-        if (!(window as any).YT?.Player) {
-          await new Promise<void>((resolve, reject) => {
-            const existing = document.querySelector(
-              'script[src="https://www.youtube.com/iframe_api"]'
-            );
-
-            const previous = (window as any).onYouTubeIframeAPIReady;
-            const timeout = window.setTimeout(
-              () => reject(new Error("Délai YouTube dépassé.")),
-              15000
-            );
-
-            (window as any).onYouTubeIframeAPIReady = () => {
-              previous?.();
-              window.clearTimeout(timeout);
-              resolve();
-            };
-
-            if (!existing) {
-              const script = document.createElement("script");
-              script.src = "https://www.youtube.com/iframe_api";
-              script.async = true;
-              script.onerror = () => {
-                window.clearTimeout(timeout);
-                reject(new Error("YouTube indisponible."));
-              };
-              document.head.appendChild(script);
-            }
-          });
-        }
+        await loadYouTubeApi();
 
         if (cancelled || !containerRef.current) return;
 

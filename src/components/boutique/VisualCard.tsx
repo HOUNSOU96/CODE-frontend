@@ -138,6 +138,12 @@ const VisualCard: React.FC<{
 
               await image.decode();
               svg.replaceWith(image);
+            } catch (error) {
+              console.warn("Conversion du QR en PNG impossible, conservation du SVG :", error);
+              svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+              svg.style.display = "block";
+              svg.style.width = `${width}px`;
+              svg.style.height = `${height}px`;
             } finally {
               URL.revokeObjectURL(blobUrl);
             }

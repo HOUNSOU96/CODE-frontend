@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Music, Play, Pause, Square, SkipForward } from "lucide-react";
 import api from "@/utils/axios";
+import { loadYouTubeApi } from "@/components/boutique/youtubeApi";
 
 type MusicTrack = {
   video_id: number;
@@ -51,57 +52,6 @@ declare global {
     };
     onYouTubeIframeAPIReady?: () => void;
   }
-}
-
-let youtubeApiPromise: Promise<void> | null = null;
-
-function loadYouTubeApi(): Promise<void> {
-  if (window.YT?.Player) {
-    return Promise.resolve();
-  }
-
-  if (youtubeApiPromise) {
-    return youtubeApiPromise;
-  }
-
-  youtubeApiPromise = new Promise((resolve, reject) => {
-    const previousCallback = window.onYouTubeIframeAPIReady;
-
-    const timeout = window.setTimeout(() => {
-      youtubeApiPromise = null;
-      reject(new Error("Le lecteur YouTube ne répond pas."));
-    }, 15000);
-
-    window.onYouTubeIframeAPIReady = () => {
-      previousCallback?.();
-      window.clearTimeout(timeout);
-
-      if (window.YT?.Player) {
-        resolve();
-      } else {
-        youtubeApiPromise = null;
-        reject(new Error("API YouTube indisponible."));
-      }
-    };
-
-    let script = document.querySelector<HTMLScriptElement>(
-      'script[src="https://www.youtube.com/iframe_api"]'
-    );
-
-    if (!script) {
-      script = document.createElement("script");
-      script.src = "https://www.youtube.com/iframe_api";
-      script.async = true;
-      script.onerror = () => {
-        window.clearTimeout(timeout);
-        youtubeApiPromise = null;
-        reject(new Error("Impossible de charger YouTube."));
-      };
-      document.head.appendChild(script);
-    }
-  });
-
-  return youtubeApiPromise;
 }
 
 type Props = {
