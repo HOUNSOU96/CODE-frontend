@@ -12,6 +12,7 @@ type Track = {
 const BoutiqueMusicPlayer: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
+  const inactiveRef = useRef(false);
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
@@ -20,6 +21,20 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
+
+    const pausePlayback = () => {
+      inactiveRef.current = true;
+      playerRef.current?.pauseVideo();
+      setPlaying(false);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") pausePlayback();
+    };
+
+    window.addEventListener("blur", pausePlayback);
+    window.addEventListener("pagehide", pausePlayback);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     const initialize = async () => {
       try {
@@ -66,11 +81,20 @@ const BoutiqueMusicPlayer: React.FC = () => {
                 setReady(true);
 
                 try {
-                  event.target.unMute();
-                  event.target.setVolume(70);
-                  event.target.playVideo();
-                  setMuted(false);
-                  setMessage("Démarrage automatique de la musique...");
+                  if (
+                    !inactiveRef.current &&
+                    document.visibilityState === "visible" &&
+                    document.hasFocus()
+                  ) {
+                    event.target.unMute();
+                    event.target.setVolume(70);
+                    event.target.playVideo();
+                    setMuted(false);
+                    setMessage("Démarrage automatique de la musique...");
+                  } else {
+                    event.target.pauseVideo();
+                    setPlaying(false);
+                  }
                 } catch {
                   setMuted(true);
                   setMessage("Touchez Activer le son pour écouter la musique.");
@@ -118,6 +142,9 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
     return () => {
       cancelled = true;
+      window.removeEventListener("blur", pausePlayback);
+      window.removeEventListener("pagehide", pausePlayback);
+      document.removeEventListener("visibilitychange", handleVisibility);
 
       try {
         playerRef.current?.destroy();
@@ -136,6 +163,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
     try {
       if (muted) {
+        inactiveRef.current = false;
         player.unMute();
         player.setVolume(70);
         setMuted(false);
@@ -145,8 +173,10 @@ const BoutiqueMusicPlayer: React.FC = () => {
       }
 
       if (playing) {
+        inactiveRef.current = true;
         player.pauseVideo();
       } else {
+        inactiveRef.current = false;
         player.playVideo();
       }
     } catch (error) {

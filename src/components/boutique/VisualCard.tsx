@@ -64,6 +64,10 @@ const VisualCard: React.FC<{
     clone.style.borderRadius = "20px";
     clone.style.boxShadow = "none";
     clone.style.position = "relative";
+    clone.style.transform = "none";
+    clone.style.backfaceVisibility = "visible";
+    clone.style.webkitBackfaceVisibility = "visible";
+    clone.style.display = "block";
 
     setPreviewTitle(side === "front" ? "Recto de la carte" : "Verso de la carte");
     setPreviewMarkup(clone.outerHTML);
@@ -71,6 +75,8 @@ const VisualCard: React.FC<{
 
   const frontExportRef = useRef<HTMLDivElement>(null);
   const backExportRef = useRef<HTMLDivElement>(null);
+  const frontPreviewRef = useRef<HTMLDivElement>(null);
+  const backPreviewRef = useRef<HTMLDivElement>(null);
 
   const label = statusLabel[card.status] || card.status;
   const color = statusColor[card.status] || "bg-slate-100 text-slate-700";
@@ -259,16 +265,17 @@ const VisualCard: React.FC<{
         >
           {/* RECTO */}
           <div
+            ref={frontPreviewRef}
             className="absolute inset-0 cursor-zoom-in overflow-hidden rounded-2xl bg-white shadow-xl"
             style={{ backfaceVisibility: "hidden" }}
             role="button"
             tabIndex={0}
             aria-label="Agrandir le recto de la carte"
-            onClick={() => openCardPreview("front", frontExportRef)}
+            onClick={() => openCardPreview("front", frontPreviewRef)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                openCardPreview("front", frontExportRef);
+                openCardPreview("front", frontPreviewRef);
               }
             }}
           >
@@ -284,6 +291,7 @@ const VisualCard: React.FC<{
 
           {/* VERSO PREMIUM */}
           <div
+            ref={backPreviewRef}
             className="absolute inset-0 cursor-zoom-in overflow-hidden rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-[#071525] via-[#102c3a] to-[#064e3b] p-3 text-white shadow-2xl sm:p-4"
             style={{
               backfaceVisibility: "hidden",
@@ -292,11 +300,11 @@ const VisualCard: React.FC<{
             role="button"
             tabIndex={0}
             aria-label="Agrandir le verso de la carte"
-            onClick={() => openCardPreview("back", backExportRef)}
+            onClick={() => openCardPreview("back", backPreviewRef)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                openCardPreview("back", backExportRef);
+                openCardPreview("back", backPreviewRef);
               }
             }}
           >

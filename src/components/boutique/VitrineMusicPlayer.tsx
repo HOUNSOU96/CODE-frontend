@@ -67,6 +67,7 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
   const tracksRef = useRef<MusicTrack[]>([]);
   const indexRef = useRef(0);
   const readyRef = useRef(false);
+  const inactiveRef = useRef(false);
   const signatureRef = useRef("");
 
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
@@ -134,10 +135,37 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
     return () => window.clearInterval(timer);
   }, [fetchPlaylist]);
 
+  useEffect(() => {
+    const pausePlayback = () => {
+      inactiveRef.current = true;
+      playerRef.current?.pauseVideo();
+      setPlaying(false);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") pausePlayback();
+    };
+
+    window.addEventListener("blur", pausePlayback);
+    window.addEventListener("pagehide", pausePlayback);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.removeEventListener("blur", pausePlayback);
+      window.removeEventListener("pagehide", pausePlayback);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
   const loadTrack = useCallback((index: number) => {
     const list = tracksRef.current;
 
-    if (!list.length || !playerRef.current || !readyRef.current) {
+    if (
+      !list.length ||
+      !playerRef.current ||
+      !readyRef.current ||
+      inactiveRef.current
+    ) {
       return;
     }
 
@@ -153,6 +181,7 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
   }, []);
 
   const nextTrack = useCallback(() => {
+    inactiveRef.current = false;
     if (tracksRef.current.length > 1) {
       loadTrack(indexRef.current + 1);
     } else if (tracksRef.current.length === 1) {
@@ -189,18 +218,27 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
             playerVars: {
               playsinline: 1,
               rel: 0,
-              autoplay: 1,
+              autoplay: 0,
               controls: 0,
             },
             events: {
               onReady: (event) => {
                 readyRef.current = true;
                 try {
-                  event.target.unMute();
-                  event.target.setVolume(70);
-                  event.target.playVideo();
-                  setPlaying(true);
-                  setMessage("Démarrage automatique de la musique...");
+                  if (
+                    !inactiveRef.current &&
+                    document.visibilityState === "visible" &&
+                    document.hasFocus()
+                  ) {
+                    event.target.unMute();
+                    event.target.setVolume(70);
+                    event.target.playVideo();
+                    setPlaying(true);
+                    setMessage("Démarrage automatique de la musique...");
+                  } else {
+                    event.target.pauseVideo();
+                    setPlaying(false);
+                  }
                 } catch {
                   setMessage("Touchez Lire pour démarrer la musique.");
                 }
@@ -270,6 +308,7 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
       return;
     }
 
+    inactiveRef.current = false;
     playerRef.current.unMute();
     playerRef.current.setVolume(70);
     playerRef.current.playVideo();
@@ -278,11 +317,13 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
   };
 
   const pause = () => {
+    inactiveRef.current = true;
     playerRef.current?.pauseVideo();
     setPlaying(false);
   };
 
   const stop = () => {
+    inactiveRef.current = true;
     playerRef.current?.stopVideo();
     setPlaying(false);
   };
