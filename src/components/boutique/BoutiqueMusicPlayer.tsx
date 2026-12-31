@@ -15,6 +15,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [message, setMessage] = useState("Chargement de la musique...");
 
   useEffect(() => {
@@ -29,14 +30,15 @@ const BoutiqueMusicPlayer: React.FC = () => {
         const music: Track | null = response.data?.default_music;
 
         if (!music || !/^[a-zA-Z0-9_-]{11}$/.test(music.youtube_video_id)) {
-          setMessage("Aucune musique gratuite n'est configurée actuellement.");
+          if (!cancelled) {
+            setMessage("Aucune musique gratuite n'est configurée actuellement.");
+          }
           return;
         }
 
         if (cancelled) return;
         setTrack(music);
 
-        // Attendre que React monte le conteneur du lecteur.
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => resolve())
         );
@@ -45,33 +47,62 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
         if (cancelled || !containerRef.current) return;
 
-        playerRef.current = new (window as any).YT.Player(containerRef.current, {
-          width: "100%",
-          height: "200",
-          videoId: music.youtube_video_id,
-          playerVars: {
-            playsinline: 1,
-            controls: 0,
-            rel: 0,
-            autoplay: 1,
-          },
-          events: {
-            onReady: (event: any) => {
-              setReady(true);
-              event.target.playVideo();
-              setMessage("Activez la lecture si votre navigateur bloque le son.");
+        playerRef.current = new (window as any).YT.Player(
+          containerRef.current,
+          {
+            width: "100%",
+            height: "200",
+            videoId: music.youtube_video_id,
+            playerVars: {
+              playsinline: 1,
+              controls: 0,
+              rel: 0,
+              autoplay: 0,
             },
-            onStateChange: (event: any) => {
-              if (event.data === 1) {
-                setPlaying(true);
-                setMessage("");
-              } else if (event.data === 2 || event.data === 0) {
-                setPlaying(false);
-              }
+            events: {
+              onReady: (event: any) => {
+                if (cancelled) return;
+
+                setReady(true);
+
+                // Le navigateur autorise plus facilement la lecture silencieuse.
+                event.target.mute();
+                event.target.playVideo();
+
+                setMuted(true);
+                setMessage("Lecture silencieuse. Cliquez sur Activer le son.");
+              },
+
+              onStateChange: (event: any) => {
+                if (cancelled) return;
+
+                if (event.data === 1) {
+                  setPlaying(true);
+                  setMessage("");
+                } else if (event.data === 2 || event.data === 0) {
+                  setPlaying(false);
+                }
+              },
+
+              onError: () => {
+                if (!cancelled) {
+                  setPlaying(false);
+                  setMessage("Impossible de lire cette musique. Vérifiez la vidéo YouTube.");
+                }
+              },
+
+              onAutoplayBlocked: () => {
+                if (!cancelled) {
+                  setPlaying(false);
+                  setMessage("Cliquez sur Lire pour démarrer la musique.");
+                }
+              },
             },
-          },
-        });
-      } catch {
+          }
+        );
+      } catch (error) {
+        console.error("Erreur lecteur musical CODE :", error);
+
         if (!cancelled) {
           setMessage("Impossible de charger la musique. Réessayez.");
         }
@@ -82,18 +113,39 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
     return () => {
       cancelled = true;
-      playerRef.current?.destroy();
+
+      try {
+        playerRef.current?.destroy();
+      } catch {
+        // Le lecteur peut déjà être détruit.
+      }
+
       playerRef.current = null;
     };
   }, []);
 
   const toggle = () => {
-    if (!playerRef.current || !ready) return;
+    const player = playerRef.current;
 
-    if (playing) {
-      playerRef.current.pauseVideo();
-    } else {
-      playerRef.current.playVideo();
+    if (!player || !ready) return;
+
+    try {
+      if (muted) {
+        player.unMute();
+        setMuted(false);
+        player.playVideo();
+        setMessage("Son activé.");
+        return;
+      }
+
+      if (playing) {
+        player.pauseVideo();
+      } else {
+        player.playVideo();
+      }
+    } catch (error) {
+      console.error("Erreur commande lecteur musical :", error);
+      setMessage("Impossible de commander la lecture.");
     }
   };
 
@@ -118,6 +170,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
           <div className="rounded-xl bg-emerald-700 p-3 text-white">
             <Music size={22} />
           </div>
+
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
               Ambiance musicale CODE
@@ -137,8 +190,13 @@ const BoutiqueMusicPlayer: React.FC = () => {
           disabled={!ready}
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
         >
-          {playing ? <Pause size={18} /> : <Play size={18} />}
-          {playing ? "Pause" : "Activer le son"}
+          {muted ? (
+            <><Volume2 size={18} /> Activer le son</>
+          ) : playing ? (
+            <><Pause size={18} /> Pause</>
+          ) : (
+            <><Play size={18} /> Lire</>
+          )}
         </button>
       </div>
 

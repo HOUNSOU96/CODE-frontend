@@ -78,12 +78,53 @@ const VisualCard: React.FC<{
     try {
       await document.fonts.ready;
 
+      // Attendre la génération et le chargement de toutes les images.
+      const waitForExportImages = async (root: HTMLElement) => {
+        const deadline = Date.now() + 15000;
+
+        const qrContainers = Array.from(
+          root.querySelectorAll("[data-card-qr]")
+        );
+
+        while (qrContainers.some((container) => {
+          const image = container.querySelector("img") as HTMLImageElement | null;
+          return !image || !image.complete || image.naturalWidth === 0;
+        })) {
+          if (Date.now() > deadline) {
+            throw new Error("Le QR code n'a pas terminé sa génération.");
+          }
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+
+        const images = Array.from(root.querySelectorAll("img"));
+
+        await Promise.all(images.map(async (image) => {
+          if (!image.complete) {
+            await new Promise<void>((resolve, reject) => {
+              image.onload = () => resolve();
+              image.onerror = () => reject(
+                new Error("Une image de la carte n'a pas pu être chargée.")
+              );
+            });
+          }
+
+          if (!image.naturalWidth) {
+            throw new Error("Image vide dans la carte exportée.");
+          }
+
+          if (image.decode) await image.decode();
+        }));
+      };
+
+      await waitForExportImages(frontExportRef.current);
+      await waitForExportImages(backExportRef.current);
+
       const options = {
         scale: 3,
         useCORS: true,
         backgroundColor: "#ffffff",
         logging: false,
-        onclone: async (clonedDocument: Document) => {
+        onclone: (clonedDocument: Document) => {
           const exportRoot = clonedDocument.querySelector(
             "[data-card-export-root]"
           ) as HTMLElement | null;
@@ -96,58 +137,6 @@ const VisualCard: React.FC<{
             exportRoot.style.zIndex = "999999";
             exportRoot.style.pointerEvents = "none";
           }
-
-          // Convertir les QR SVG en véritables PNG avant la capture.
-          const qrCodes = Array.from(
-            clonedDocument.querySelectorAll("[data-card-qr] svg")
-          );
-
-          await Promise.all(qrCodes.map(async (svg) => {
-            const serialized = new XMLSerializer().serializeToString(svg);
-            const width = Number(svg.getAttribute("width")) || 190;
-            const height = Number(svg.getAttribute("height")) || width;
-
-            const svgBlob = new Blob([serialized], {
-              type: "image/svg+xml;charset=utf-8",
-            });
-            const blobUrl = URL.createObjectURL(svgBlob);
-            const source = clonedDocument.createElement("img");
-
-            try {
-              source.src = blobUrl;
-              await source.decode();
-
-              const canvas = clonedDocument.createElement("canvas");
-              canvas.width = width * 2;
-              canvas.height = height * 2;
-
-              const context = canvas.getContext("2d");
-              if (!context) throw new Error("Canvas QR indisponible.");
-
-              context.fillStyle = "#ffffff";
-              context.fillRect(0, 0, canvas.width, canvas.height);
-              context.drawImage(source, 0, 0, canvas.width, canvas.height);
-
-              const image = clonedDocument.createElement("img");
-              image.src = canvas.toDataURL("image/png");
-              image.width = width;
-              image.height = height;
-              image.style.width = `${width}px`;
-              image.style.height = `${height}px`;
-              image.style.display = "block";
-
-              await image.decode();
-              svg.replaceWith(image);
-            } catch (error) {
-              console.warn("Conversion du QR en PNG impossible, conservation du SVG :", error);
-              svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-              svg.style.display = "block";
-              svg.style.width = `${width}px`;
-              svg.style.height = `${height}px`;
-            } finally {
-              URL.revokeObjectURL(blobUrl);
-            }
-          }));
         },
       };
 
@@ -609,14 +598,17 @@ const VisualCard: React.FC<{
 
       {previewMarkup && (
         <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 p-3 sm:p-6"
+          className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto bg-black/85 p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={previewTitle}
           onClick={() => setPreviewMarkup(null)}
         >
           <div
-            className="relative w-full max-w-5xl"
+            className="relative mx-auto w-full"
+            style={{
+              maxWidth: "min(100%, calc((100dvh - 150px) * 1.585185))",
+            }}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between text-white">
