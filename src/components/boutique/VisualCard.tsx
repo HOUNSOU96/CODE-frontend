@@ -57,6 +57,10 @@ const VisualCard: React.FC<{
     const clone = ref.current.cloneNode(true) as HTMLDivElement;
     clone.style.width = "100%";
     clone.style.height = "100%";
+    clone.style.aspectRatio = "85.6 / 54";
+    clone.style.maxWidth = "100%";
+    clone.style.boxSizing = "border-box";
+    clone.style.overflow = "hidden";
     clone.style.borderRadius = "20px";
     clone.style.boxShadow = "none";
     clone.style.position = "relative";
@@ -100,23 +104,31 @@ const VisualCard: React.FC<{
           }
         );
 
-        const deadline = Date.now() + 10000;
-        let qrImage = backExportRef.current?.querySelector(
-          "[data-card-qr] img"
-        ) as HTMLImageElement | null;
+        const qrContainer = backExportRef.current.querySelector(
+          "[data-card-qr]"
+        ) as HTMLDivElement | null;
 
-        while (!qrImage && Date.now() < deadline) {
-          await new Promise(resolve => setTimeout(resolve, 50));
-          qrImage = backExportRef.current?.querySelector(
-            "[data-card-qr] img"
-          ) as HTMLImageElement | null;
+        if (!qrContainer) {
+          throw new Error("Emplacement QR introuvable dans le verso.");
         }
 
-        if (!qrImage) {
-          throw new Error("Image QR introuvable dans le verso.");
-        }
+        qrContainer.replaceChildren();
 
+        const qrImage = document.createElement("img");
         qrImage.src = qrDataUrl;
+        qrImage.alt = "QR code de vérification CODE";
+        qrImage.width = 190;
+        qrImage.height = 190;
+        qrImage.style.cssText =
+          "display:block;width:190px;height:190px;object-fit:contain";
+        qrContainer.appendChild(qrImage);
+
+        const qrLabel = document.createElement("span");
+        qrLabel.textContent = "VÉRIFICATION CODE";
+        qrLabel.style.cssText =
+          "display:block;margin-top:4px;color:#064e3b;font:bold 11px Arial";
+        qrContainer.appendChild(qrLabel);
+
         await qrImage.decode();
 
         if (!qrImage.naturalWidth) {
@@ -592,16 +604,16 @@ const VisualCard: React.FC<{
                 padding: "10px",
                 borderRadius: "15px",
               }}>
-                <CarteQRCode
-                  cardNumber={card.card_number}
-                  cardType={
-                    kind === "personnelle"
-                      ? "personal"
-                      : kind === "client"
-                        ? "customer"
-                        : "business"
-                  }
-                  size={190}
+                <div
+                  data-card-qr
+                  style={{
+                    width: "210px",
+                    height: "210px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
                 />
               </div>
             )}

@@ -18,6 +18,8 @@ type PlaylistResponse = {
 
 type YouTubePlayer = {
   playVideo: () => void;
+  unMute: () => void;
+  setVolume: (volume: number) => void;
   pauseVideo: () => void;
   stopVideo: () => void;
   loadVideoById: (id: string) => void;
@@ -34,7 +36,8 @@ type YouTubePlayerOptions = {
   videoId: string;
   playerVars?: Record<string, number | string>;
   events?: {
-    onReady?: () => void;
+    onReady?: (event: { target: YouTubePlayer }) => void;
+    onAutoplayBlocked?: () => void;
     onStateChange?: (event: YouTubeEvent) => void;
   };
 };
@@ -186,10 +189,25 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
             playerVars: {
               playsinline: 1,
               rel: 0,
+              autoplay: 1,
+              controls: 0,
             },
             events: {
-              onReady: () => {
+              onReady: (event) => {
                 readyRef.current = true;
+                try {
+                  event.target.unMute();
+                  event.target.setVolume(70);
+                  event.target.playVideo();
+                  setPlaying(true);
+                  setMessage("Démarrage automatique de la musique...");
+                } catch {
+                  setMessage("Touchez Lire pour démarrer la musique.");
+                }
+              },
+              onAutoplayBlocked: () => {
+                setPlaying(false);
+                setMessage("Touchez Lire pour écouter la musique.");
               },
               onStateChange: (event: YouTubeEvent) => {
                 if (
@@ -252,6 +270,8 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
       return;
     }
 
+    playerRef.current.unMute();
+    playerRef.current.setVolume(70);
     playerRef.current.playVideo();
     setPlaying(true);
     setMessage("");
@@ -270,7 +290,7 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
   const currentTrack = tracks[currentIndex];
 
   return (
-    <section className="mb-10 overflow-hidden rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section className="relative mb-10 overflow-hidden rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="mb-4 flex items-center gap-3">
         <div className="rounded-xl bg-emerald-100 p-3 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           <Music size={22} />
@@ -308,7 +328,7 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
 
           <div
             ref={containerRef}
-            className="mb-4 min-h-[200px] w-full overflow-hidden rounded-xl bg-slate-950"
+            className="pointer-events-none absolute left-0 top-0 h-[200px] w-[200px] overflow-hidden opacity-0"
           />
 
           <div className="flex flex-wrap items-center gap-2">

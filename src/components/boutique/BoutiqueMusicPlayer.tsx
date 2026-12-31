@@ -15,7 +15,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [message, setMessage] = useState("Chargement de la musique...");
 
   useEffect(() => {
@@ -65,12 +65,16 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
                 setReady(true);
 
-                // Le navigateur autorise plus facilement la lecture silencieuse.
-                event.target.mute();
-                event.target.playVideo();
-
-                setMuted(true);
-                setMessage("Lecture silencieuse. Cliquez sur Activer le son.");
+                try {
+                  event.target.unMute();
+                  event.target.setVolume(70);
+                  event.target.playVideo();
+                  setMuted(false);
+                  setMessage("Démarrage automatique de la musique...");
+                } catch {
+                  setMuted(true);
+                  setMessage("Touchez Activer le son pour écouter la musique.");
+                }
               },
 
               onStateChange: (event: any) => {
@@ -94,7 +98,8 @@ const BoutiqueMusicPlayer: React.FC = () => {
               onAutoplayBlocked: () => {
                 if (!cancelled) {
                   setPlaying(false);
-                  setMessage("Cliquez sur Lire pour démarrer la musique.");
+                  setMuted(true);
+                  setMessage("Touchez Activer le son pour démarrer la musique.");
                 }
               },
             },
@@ -132,6 +137,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
     try {
       if (muted) {
         player.unMute();
+        player.setVolume(70);
         setMuted(false);
         player.playVideo();
         setMessage("Son activé.");
@@ -164,7 +170,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
   }
 
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-4 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:to-slate-800">
+    <section className="relative mb-6 overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-4 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:to-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-emerald-700 p-3 text-white">
@@ -207,7 +213,7 @@ const BoutiqueMusicPlayer: React.FC = () => {
 
       <div
         ref={containerRef}
-        className="mt-3 h-[200px] w-full max-w-[320px] overflow-hidden rounded-xl"
+        className="pointer-events-none absolute left-0 top-0 h-[200px] w-[200px] overflow-hidden opacity-0"
         aria-hidden="true"
       />
     </section>
