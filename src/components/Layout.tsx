@@ -2773,6 +2773,42 @@ const Layout: React.FC<LayoutProps> = ({
                     )}
 
                     {/* ===========================================
+                        PROJETS ET IDÉES
+                        =========================================== */}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        navigate("/projets");
+                      }}
+                      className="
+                        flex w-full items-center gap-3 rounded-xl
+                        border border-purple-200 bg-purple-50
+                        px-4 py-3.5 text-left transition
+                        hover:border-purple-300 hover:bg-purple-100
+                        focus:outline-none focus:ring-2 focus:ring-purple-500
+                        dark:border-purple-900 dark:bg-purple-950/30
+                        dark:hover:bg-purple-950/50
+                      "
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white text-xl">
+                        💡
+                      </span>
+
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-slate-900 dark:text-white">
+                          Découvrir les projets et idées
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                          Explorer les projets et partager des idées
+                        </span>
+                      </span>
+
+                      <ChevronRight size={19} className="shrink-0 text-slate-400" />
+                    </button>
+
+                    {/* ===========================================
                         QUESTIONS
                         =========================================== */}
 

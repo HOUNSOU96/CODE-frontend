@@ -1,9 +1,10 @@
 // 📁 src/pages/Login.tsx
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { Eye, EyeOff, WifiOff } from "lucide-react";
+import { Eye, EyeOff, WifiOff, QrCode, Camera, X, ShieldCheck } from "lucide-react";
+import { BrowserQRCodeReader } from "@zxing/browser";
 import InstallPWA from "@/components/InstallPWA";
 import { motion } from "framer-motion";
 import { syncOfflineQueue } from "@/offline/syncQueue";
@@ -26,6 +27,14 @@ const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [blink, setBlink] = useState(false);
+
+  const [showQrScanner, setShowQrScanner] = useState(false);
+  const [qrScanning, setQrScanning] = useState(false);
+  const [qrPollSecret, setQrPollSecret] = useState("");
+  const [qrStatus, setQrStatus] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const scannerControlsRef = useRef<{ stop: () => void } | null>(null);
+  const qrConsumedRef = useRef(false);
 
   // ============================================================
   // ÉTAT DE LA CONNEXION INTERNET
@@ -337,6 +346,192 @@ const Login: React.FC = () => {
     }
   };
 
+
+  // ============================================================
+  // CONNEXION SÉCURISÉE PAR QR CODE
+  // ============================================================
+
+  const stopQrCamera = () => {
+    scannerControlsRef.current?.stop();
+    scannerControlsRef.current = null;
+  };
+
+  useEffect(() => {
+    if (!qrScanning || !videoRef.current) return;
+
+    let active = true;
+    qrConsumedRef.current = false;
+    const reader = new BrowserQRCodeReader();
+
+    reader.decodeFromVideoDevice(
+      undefined,
+      videoRef.current,
+      async (result) => {
+        if (!active || !result || qrConsumedRef.current) return;
+
+        qrConsumedRef.current = true;
+        setQrScanning(false);
+        setQrStatus("Code détecté. Vérification sécurisée...");
+        stopQrCamera();
+
+        try {
+          const response = await fetch(
+            `${API_URL}/api/auth/qr-login/consume`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                token: result.getText(),
+                device_label: navigator.userAgent.slice(0, 180),
+              }),
+            }
+          );
+
+          const data = await response.json().catch(() => null);
+
+          if (!response.ok) {
+            throw new Error(data?.detail || "QR CODE invalide ou expiré.");
+          }
+
+          if (data?.status !== "pending_approval" || !data?.poll_secret) {
+            throw new Error("Réponse QR invalide du serveur.");
+          }
+
+          setQrStatus(
+            "Demande envoyée. Confirmez la connexion depuis votre appareil titulaire."
+          );
+          setQrPollSecret(data.poll_secret);
+        } catch (err: any) {
+          setQrStatus(err?.message || "Impossible de vérifier le QR CODE.");
+          setShowQrScanner(true);
+        }
+      }
+    ).then((controls) => {
+      if (active) {
+        scannerControlsRef.current = controls;
+      } else {
+        controls.stop();
+      }
+    }).catch((err) => {
+      if (!active) return;
+      setQrScanning(false);
+      setQrStatus(
+        "Caméra inaccessible. Vérifiez les autorisations du navigateur."
+      );
+      console.error("Erreur scanner QR :", err);
+    });
+
+    return () => {
+      active = false;
+      stopQrCamera();
+    };
+  }, [qrScanning, API_URL]);
+
+  // Vérification périodique de l'approbation
+  useEffect(() => {
+    if (!qrPollSecret) return;
+
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const pollResult = async () => {
+      if (!active) return;
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/auth/qr-login/result`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ poll_secret: qrPollSecret }),
+          }
+        );
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(data?.detail || "Erreur de vérification QR.");
+        }
+
+        if (!active) return;
+
+        if (data?.status === "approved" && data?.access_token && data?.user) {
+          const userEmail =
+            typeof data.user.email === "string"
+              ? data.user.email.toLowerCase()
+              : "";
+
+          const dataUser = {
+            ...data.user,
+            is_admin:
+              Boolean(data.user.is_admin) ||
+              ADMINS.some((e) => e.toLowerCase() === userEmail),
+          };
+
+          setQrPollSecret("");
+          setQrStatus("Connexion autorisée. Ouverture de votre espace...");
+
+          loginWithPassword(data.access_token, dataUser);
+          setUser(dataUser);
+
+          syncOfflineQueue().catch((err) =>
+            console.error("Synchronisation QR :", err)
+          );
+
+          fetch(`${API_URL}/api/notify/connect`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: dataUser.email }),
+          }).catch(() => {});
+
+          if (
+            dataUser.enseignant &&
+            dataUser.enseignant_actif &&
+            !dataUser.teacher_profile_validated
+          ) {
+            navigate("/enseignant/profil");
+          } else if (dataUser.enseignant && dataUser.enseignant_actif) {
+            navigate("/enseignant");
+          } else if (dataUser.is_admin) {
+            navigate("/liste-inscrits");
+          } else {
+            navigate("/page2");
+          }
+          return;
+        }
+
+        if (data?.status === "rejected") {
+          setQrPollSecret("");
+          setQrStatus("La demande de connexion a été refusée.");
+          return;
+        }
+
+        if (data?.status === "expired") {
+          setQrPollSecret("");
+          setQrStatus("La demande a expiré. Veuillez recommencer.");
+          return;
+        }
+      } catch (err) {
+        if (!active) return;
+        console.error("Vérification QR :", err);
+        setQrStatus("Connexion au serveur interrompue. Nouvelle tentative...");
+      }
+
+      if (active) timer = setTimeout(pollResult, 1800);
+    };
+
+    pollResult();
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [qrPollSecret, API_URL, loginWithPassword, setUser, navigate]);
+
+  useEffect(() => {
+    return () => stopQrCamera();
+  }, []);
+
   // ============================================================
   // AFFICHAGE
   // ============================================================
@@ -457,6 +652,85 @@ const Login: React.FC = () => {
           {/* ==================================================
               EMAIL
           ================================================== */}
+
+
+          {/* CONNEXION PAR QR CODE */}
+          <section className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 dark:border-emerald-900 dark:from-emerald-950/40 dark:to-gray-900">
+            <button
+              type="button"
+              disabled={Boolean(qrPollSecret)}
+              onClick={() => {
+                setQrStatus("");
+                setShowQrScanner((value) => !value);
+                setQrScanning(false);
+              }}
+              className="flex w-full items-center justify-center gap-3 rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white shadow-md transition hover:bg-emerald-800 disabled:opacity-60"
+            >
+              <QrCode size={21} />
+              Se connecter avec QR CODE
+            </button>
+
+            {showQrScanner && (
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-slate-800 dark:text-white">
+                    Scanner un QR CODE CODE
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrScanning(false);
+                      setShowQrScanner(false);
+                      setQrStatus("");
+                      setQrPollSecret("");
+                      stopQrCamera();
+                    }}
+                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                    aria-label="Fermer le scanner"
+                  >
+                    <X size={19} />
+                  </button>
+                </div>
+
+                <div className="overflow-hidden rounded-xl bg-black">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="aspect-video w-full object-cover"
+                  />
+                </div>
+
+                {!qrScanning && !qrPollSecret && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrStatus("Initialisation de la caméra...");
+                      setQrScanning(true);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600 px-4 py-3 font-bold text-emerald-700 transition hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                  >
+                    <Camera size={19} />
+                    Activer la caméra
+                  </button>
+                )}
+
+                {qrPollSecret && (
+                  <div className="rounded-xl bg-emerald-100 p-3 text-center text-sm font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
+                    <ShieldCheck className="mx-auto mb-2" size={25} />
+                    En attente de l'autorisation sur votre appareil titulaire...
+                  </div>
+                )}
+
+                {qrStatus && (
+                  <p role="status" className="text-center text-sm font-medium text-slate-700 dark:text-slate-200">
+                    {qrStatus}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
 
           <div>
             <label

@@ -241,7 +241,7 @@ const VitrineMusicPlayer: React.FC<Props> = ({ businessId }) => {
               onReady: () => {
                 readyRef.current = true;
               },
-              onStateChange: (event) => {
+              onStateChange: (event: YouTubeEvent) => {
                 if (
                   window.YT &&
                   event.data === window.YT.PlayerState.ENDED

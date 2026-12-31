@@ -13,6 +13,7 @@ import boutiqueApi from "@/services/boutiqueService";
 import { useCurrency } from "@/services/currencyService";
 import "./boutique-premium.css";
 import MusicModule from "./MusicModule";
+import BoutiqueMusicPlayer from "@/components/boutique/BoutiqueMusicPlayer";
 import CarteQRCode from "@/components/boutique/CarteQRCode";
 import VisualCard, { type Card } from "@/components/boutique/VisualCard";
 
@@ -1132,6 +1133,8 @@ const Boutique: React.FC = () => {
             </button>
           </div>
         </header>
+
+       <BoutiqueMusicPlayer />
 
         {message && <div className="mb-4 rounded-xl bg-emerald-100 p-3 text-sm text-emerald-900">{message}</div>}
         {error && <div className="mb-4 rounded-xl bg-red-100 p-3 text-sm text-red-800">{error}</div>}

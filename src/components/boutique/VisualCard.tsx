@@ -83,7 +83,7 @@ const VisualCard: React.FC<{
         useCORS: true,
         backgroundColor: "#ffffff",
         logging: false,
-        onclone: (clonedDocument: Document) => {
+        onclone: async (clonedDocument: Document) => {
           const exportRoot = clonedDocument.querySelector(
             "[data-card-export-root]"
           ) as HTMLElement | null;
@@ -97,24 +97,51 @@ const VisualCard: React.FC<{
             exportRoot.style.pointerEvents = "none";
           }
 
-          // Convertir les QR codes SVG en images pour fiabiliser html2canvas.
-          clonedDocument.querySelectorAll("[data-card-qr] svg").forEach((svg) => {
+          // Convertir les QR SVG en véritables PNG avant la capture.
+          const qrCodes = Array.from(
+            clonedDocument.querySelectorAll("[data-card-qr] svg")
+          );
+
+          await Promise.all(qrCodes.map(async (svg) => {
             const serialized = new XMLSerializer().serializeToString(svg);
-            const image = clonedDocument.createElement("img");
             const width = Number(svg.getAttribute("width")) || 190;
             const height = Number(svg.getAttribute("height")) || width;
 
-            image.src =
-              "data:image/svg+xml;charset=utf-8," +
-              encodeURIComponent(serialized);
-            image.width = width;
-            image.height = height;
-            image.style.width = `${width}px`;
-            image.style.height = `${height}px`;
-            image.style.display = "block";
+            const svgBlob = new Blob([serialized], {
+              type: "image/svg+xml;charset=utf-8",
+            });
+            const blobUrl = URL.createObjectURL(svgBlob);
+            const source = clonedDocument.createElement("img");
 
-            svg.replaceWith(image);
-          });
+            try {
+              source.src = blobUrl;
+              await source.decode();
+
+              const canvas = clonedDocument.createElement("canvas");
+              canvas.width = width * 2;
+              canvas.height = height * 2;
+
+              const context = canvas.getContext("2d");
+              if (!context) throw new Error("Canvas QR indisponible.");
+
+              context.fillStyle = "#ffffff";
+              context.fillRect(0, 0, canvas.width, canvas.height);
+              context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+              const image = clonedDocument.createElement("img");
+              image.src = canvas.toDataURL("image/png");
+              image.width = width;
+              image.height = height;
+              image.style.width = `${width}px`;
+              image.style.height = `${height}px`;
+              image.style.display = "block";
+
+              await image.decode();
+              svg.replaceWith(image);
+            } finally {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }));
         },
       };
 

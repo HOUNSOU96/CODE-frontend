@@ -1,0 +1,187 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Music, Play, Pause, Volume2 } from "lucide-react";
+import api from "@/utils/axios";
+
+type Track = {
+  title: string;
+  description?: string | null;
+  youtube_video_id: string;
+};
+
+const BoutiqueMusicPlayer: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<any>(null);
+  const [track, setTrack] = useState<Track | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [message, setMessage] = useState("Chargement de la musique...");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const initialize = async () => {
+      try {
+        const response = await api.get(
+          "/api/boutique/musique/public/musique-gratuite"
+        );
+
+        const music: Track | null = response.data?.default_music;
+
+        if (!music || !/^[a-zA-Z0-9_-]{11}$/.test(music.youtube_video_id)) {
+          setMessage("Aucune musique gratuite n'est configurée actuellement.");
+          return;
+        }
+
+        if (cancelled) return;
+        setTrack(music);
+
+        // Attendre que React monte le conteneur du lecteur.
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve())
+        );
+
+        if (!(window as any).YT?.Player) {
+          await new Promise<void>((resolve, reject) => {
+            const existing = document.querySelector(
+              'script[src="https://www.youtube.com/iframe_api"]'
+            );
+
+            const previous = (window as any).onYouTubeIframeAPIReady;
+            const timeout = window.setTimeout(
+              () => reject(new Error("Délai YouTube dépassé.")),
+              15000
+            );
+
+            (window as any).onYouTubeIframeAPIReady = () => {
+              previous?.();
+              window.clearTimeout(timeout);
+              resolve();
+            };
+
+            if (!existing) {
+              const script = document.createElement("script");
+              script.src = "https://www.youtube.com/iframe_api";
+              script.async = true;
+              script.onerror = () => {
+                window.clearTimeout(timeout);
+                reject(new Error("YouTube indisponible."));
+              };
+              document.head.appendChild(script);
+            }
+          });
+        }
+
+        if (cancelled || !containerRef.current) return;
+
+        playerRef.current = new (window as any).YT.Player(containerRef.current, {
+          width: "100%",
+          height: "200",
+          videoId: music.youtube_video_id,
+          playerVars: {
+            playsinline: 1,
+            controls: 0,
+            rel: 0,
+            autoplay: 1,
+          },
+          events: {
+            onReady: (event: any) => {
+              setReady(true);
+              event.target.playVideo();
+              setMessage("Activez la lecture si votre navigateur bloque le son.");
+            },
+            onStateChange: (event: any) => {
+              if (event.data === 1) {
+                setPlaying(true);
+                setMessage("");
+              } else if (event.data === 2 || event.data === 0) {
+                setPlaying(false);
+              }
+            },
+          },
+        });
+      } catch {
+        if (!cancelled) {
+          setMessage("Impossible de charger la musique. Réessayez.");
+        }
+      }
+    };
+
+    void initialize();
+
+    return () => {
+      cancelled = true;
+      playerRef.current?.destroy();
+      playerRef.current = null;
+    };
+  }, []);
+
+  const toggle = () => {
+    if (!playerRef.current || !ready) return;
+
+    if (playing) {
+      playerRef.current.pauseVideo();
+    } else {
+      playerRef.current.playVideo();
+    }
+  };
+
+  if (!track) {
+    return (
+      <section className="mb-6 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center gap-3">
+          <Music className="text-emerald-700" />
+          <div>
+            <p className="font-bold">Ambiance musicale CODE</p>
+            <p className="text-xs text-slate-500">{message}</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mb-6 overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-4 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:to-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-emerald-700 p-3 text-white">
+            <Music size={22} />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              Ambiance musicale CODE
+            </p>
+            <h2 className="font-black text-slate-900 dark:text-white">
+              {track.title}
+            </h2>
+            {track.description && (
+              <p className="text-xs text-slate-500">{track.description}</p>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={!ready}
+          className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+        >
+          {playing ? <Pause size={18} /> : <Play size={18} />}
+          {playing ? "Pause" : "Activer le son"}
+        </button>
+      </div>
+
+      <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+        <Volume2 size={15} />
+        {message || (playing ? "Lecture en cours" : "Musique en pause")}
+      </div>
+
+      <div
+        ref={containerRef}
+        className="mt-3 h-[200px] w-full max-w-[320px] overflow-hidden rounded-xl"
+        aria-hidden="true"
+      />
+    </section>
+  );
+};
+
+export default BoutiqueMusicPlayer;

@@ -10,7 +10,7 @@ const audioPlaylist = [
 ];
 
 // Pages où la musique doit s’arrêter automatiquement
-const shouldPauseAudio = ["/activation", "/accueil", "/inscription", "/remediationvideo", "/enseignant/mes-videos", "/entreprise/"];
+const shouldPauseAudio = ["/activation", "/accueil", "/inscription", "/remediationvideo", "/enseignant/mes-videos", "/entreprise/", "/boutique"];
 
 // Global audio partagé
 let globalAudio: HTMLAudioElement | null = null;
