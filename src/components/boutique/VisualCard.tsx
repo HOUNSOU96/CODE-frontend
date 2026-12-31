@@ -8,7 +8,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import CarteQRCode from "@/components/boutique/CarteQRCode";
+import QRCode from "qrcode";
+import CarteQRCode, { cardVerificationUrl } from "@/components/boutique/CarteQRCode";
 
 export type Card = {
   id: number;
@@ -77,6 +78,51 @@ const VisualCard: React.FC<{
 
     try {
       await document.fonts.ready;
+
+      // Générer explicitement le QR PNG avant toute capture.
+      if (card.card_number) {
+        const qrType = kind === "personnelle"
+          ? "personal"
+          : kind === "client"
+            ? "customer"
+            : "business";
+
+        const qrDataUrl = await QRCode.toDataURL(
+          cardVerificationUrl(qrType, card.card_number),
+          {
+            width: 760,
+            margin: 3,
+            errorCorrectionLevel: "H",
+            color: {
+              dark: "#000000",
+              light: "#FFFFFF",
+            },
+          }
+        );
+
+        const deadline = Date.now() + 10000;
+        let qrImage = backExportRef.current?.querySelector(
+          "[data-card-qr] img"
+        ) as HTMLImageElement | null;
+
+        while (!qrImage && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          qrImage = backExportRef.current?.querySelector(
+            "[data-card-qr] img"
+          ) as HTMLImageElement | null;
+        }
+
+        if (!qrImage) {
+          throw new Error("Image QR introuvable dans le verso.");
+        }
+
+        qrImage.src = qrDataUrl;
+        await qrImage.decode();
+
+        if (!qrImage.naturalWidth) {
+          throw new Error("QR code PNG invalide.");
+        }
+      }
 
       // Attendre la génération et le chargement de toutes les images.
       const waitForExportImages = async (root: HTMLElement) => {
@@ -187,7 +233,7 @@ const VisualCard: React.FC<{
   };
 
   return (
-    <div className="mx-auto mb-6 w-full max-w-[440px]">
+    <div className="mx-auto mb-6 w-full max-w-[560px] px-1 sm:px-0">
       <div
         className="relative aspect-[85.6/54] w-full"
         style={{ perspective: "1200px" }}
@@ -607,7 +653,7 @@ const VisualCard: React.FC<{
           <div
             className="relative mx-auto w-full"
             style={{
-              maxWidth: "min(100%, calc((100dvh - 150px) * 1.585185))",
+              maxWidth: "min(100%, 560px, calc((100dvh - 150px) * 1.585185))",
             }}
             onClick={(event) => event.stopPropagation()}
           >
